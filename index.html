@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <!-- 文字設定 -->
+        <meta charset="UTF-8">
+        <!-- スマートフォンに合わせる形式 -->
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>本棚</title>
+        <!-- cssファイル接続 -->
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+        <h1>本棚</h1>
+        <!-- ログインフォーム -->
+        <form id="login-form">
+            <input type="email" id="email" placeholder="メールアドレス" required>
+            <input type="password" id="password" placeholder="パスワード" required>
+            <button type="submit">ログイン</button>
+        </form>
+        <p id="message"></p>
+
+        <!-- Supabase-jsをインターネットから読込。先に読み込まないとapp.js上で使用できない -->
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+        <!-- JavaScriptファイル接続 -->
+        <script src="app.js"></script>
+    </body>
+</html>
