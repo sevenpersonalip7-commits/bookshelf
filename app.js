@@ -47,7 +47,7 @@ const appSection = document.getElementById('app-section');
 
 // ログインの状態が変わるときに呼ばれる関数
 sb.auth.onAuthStateChange((event, session) => {
-    console.log(event, session);//何が起きているか観察する用
+    console.log(event);//何が起きているか観察する用
     // ログインしているときはログインフォームを非表示、アプリ画面を表示
     if (session) {
         loginSection.hidden = true;

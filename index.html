@@ -15,9 +15,11 @@
         <section id="login-section">
             <h2>ログイン</h2>
         <form id="login-form">
-            <input type="email" id="email" placeholder="メールアドレス" required>
-            <input type="password" id="password" placeholder="パスワード" required>
-            <!-- submitボタンを押すと、formのsubmitイベントが発火する -->
+            <input type="email" id="email" placeholder="メールアドレス" autocomplete="username" required>
+            <input type="password" id="password" placeholder="パスワード" autocomplete="current-password" required>
+            <!--submitボタンを押すと、formのsubmitイベントが発火する -->
+            <!-- idはtypeとは別の話。login-formの外のボタンはtypeを書かなくても動くが、
+             login-formの中のボタンはtypeを書かないとsubmitイベントが発火しない -->
             <!-- enterキーでもsubmitイベントが発火する -->
             <button type="submit">ログイン</button>
         </form>
