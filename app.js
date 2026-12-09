@@ -22,7 +22,7 @@ function showError(target, userMessage, error) {
     summary.textContent = '詳細';
     //エラー内容を表示用に作成
     const pre = document.createElement('pre');
-    pre.textContent = [error.code, error.message, error.hint, error.details]
+    pre.textContent = [error.code,, error.message, error.hint, error.details]
         .filter(Boolean)    //からの項目を除く
         .join('\n');        //改行して繋ぐ
     //作った部品を別の部品の中に入れる
@@ -97,12 +97,18 @@ logoutButton.addEventListener('click', async () => {
 });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ログイン後画面：ボタンクリック
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+
+
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // ログイン後画面：シリーズフォーム→submit
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // htmlのseries-form、series-messageを取得する
-const seriesForm = document.getElementById('series-form');
+const seriesForm = document.getElementById('add-series-form');
 const seriesMessage = document.getElementById('series-message');
 
 // submitイベント→シリーズ追加ボタンが押されたときに発動
@@ -110,8 +116,9 @@ seriesForm.addEventListener('submit', async (e) => {
     e.preventDefault(); //ページの再読み込みを止める
     // フォームから入力されたシリーズ名を取得する。trim()は前後の空白を削除するメソッドです。
     const name = document.getElementById('series-name').value.trim();
+    const memo =document.getElementById('series-memo').value.trim();
     // name列に、変数nameの値を挿入する。insert()はデータベースにデータを追加するメソッドです。
-    const { error } = await sb.from('series').insert({ name: name});
+    const { error } = await sb.from('series').insert({ name: name, memo});
     // 結果表示　errorがあれば追加失敗、なければ成功
     if (error) {
         if (error.code === '23505') { // 23505は一意制約違反のエラーコードです。
@@ -130,3 +137,36 @@ seriesForm.addEventListener('submit', async (e) => {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
 
+
+
+// 下記、お遊びなので注意。
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ダイアログ開くボタン共通処理
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+document.querySelectorAll('.open-modal-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const targetid =btn.dataset.modalTarget;
+        const modal = document.getElementById(targetid)
+        if (modal) {
+            modal.showModal();
+        }
+    });
+});
+
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ダイアログキャンセルボタン共通処理
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+document.querySelectorAll('.close-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+        const dialog = e.target.closest('dialog');
+        const form = e.target.closest('form');
+        if ('form') {
+            form.reset();
+        }
+        if ('dialog') {
+            dialog.close();
+        }
+    });
+});

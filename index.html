@@ -6,6 +6,8 @@
         <!-- スマートフォンに合わせる形式 -->
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>本棚</title>
+        <!-- アイコン表示 -->
+        <link rel="icon" href="icon.svg" type="image/svg+xml">
         <!-- cssファイル接続 -->
         <link rel="stylesheet" href="style.css">
     </head>
@@ -27,20 +29,49 @@ login-formの中のボタンはtypeを書かないとsubmitイベントが発火
         </form>
         <div id="message"></div>
         </section>
+        
+        <section id="app-section">
+            <div class="action-buttons">
+                <button type="button" class="open-modal-btn" data-modal-target="series-add-modal">シリーズ登録</button><br>
+                <button type="button" class="open-modal-btn" data-modal-target="series-edit-modal">シリーズ編集</button><br>                                
+                <button type="button" class="open-modal-btn" data-modal-target="tags-add-modal">タグ登録</button><br>
+                <button type="button" class="open-modal-btn" data-modal-target="tags-edit-modal">タグ編集</button>
 
-        <!-- ログイン後の表示。　hiddenは部品を隠すための属性です -->
-        <section id="app-section" hidden>
-            <p>ログイン中です</p>
+            </div>
+
             <!-- enterキーでは発火しないボタン -->
             <button id="logout-button">ログアウト</button>
-            
+        </section>
+        
+        <!-- シリーズ -->
+        <dialog id="series-add-modal">
             <h2>シリーズ登録</h2>
-            <form id="series-form">
-                <input type="text" id="series-name" placeholder="シリーズ名" required>
+            <form id="add-series-form">
+                <div class="form-item">
+                    <label for="add-series-name">シリーズ名</label> <br>
+                    <input type="text" id="series-name" placeholder="例：天官賜福　※巻数は記載しない" required><br>
+                    <label for="add-series-memo">メモ</label><br>
+                    <input type="text" id="series-memo" placeholder="任意"><br>
+                </div>
+                <div id="series-message"></div>
+                <div class="modal-actions">
+                <button type="button" class="close-btn" id="close-btn">キャンセル</button>
+                <button type="submit">登録</button>
+                </div>
+            </form>
+        </dialog>
+        
+        <!-- タグ -->
+        <dialog id="tags-add-modal">
+            <form id="add-form">
+                <h2>タグ登録</h2>
+                <input type="text" id="tags-name" placeholder="タグ名" required><br>
+                <button type="button" class="close-btn">キャンセル</button>
                 <button type="submit">登録</button>
             </form>
-            <div id="series-message"></div>
+            <div id="tags-message"></div>
         </section>
+
 
         <!-- Supabase-jsをインターネットから読込。先に読み込まないとapp.js上で使用できない -->
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
