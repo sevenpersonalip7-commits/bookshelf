@@ -75,6 +75,7 @@ logoutButton.addEventListener('click', async () => {
 });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
+
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // ログイン後画面：シリーズフォーム→submit
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -88,7 +89,7 @@ seriesForm.addEventListener('submit', async (e) => {
     // フォームから入力されたシリーズ名を取得する。trim()は前後の空白を削除するメソッドです。
     const name = document.getElementById('series-name').value.trim();
     // name列に、変数nameの値を挿入する。insert()はデータベースにデータを追加するメソッドです。
-    const { error } = await sb.form('series').insert({ name: name});
+    const { error } = await sb.from('series').insert({ name: name});
     // 結果表示　errorがあれば追加失敗、なければ成功
     if (error) {
         if (error.code === '23505') { // 23505は一意制約違反のエラーコードです。
