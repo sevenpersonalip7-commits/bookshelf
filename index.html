@@ -21,11 +21,11 @@
             <input type="password" id="password" placeholder="パスワード" autocomplete="current-password" required>
             <!--submitボタンを押すと、formのsubmitイベントが発火する -->
             <!-- idはtypeとは別の話。login-formの外のボタンはtypeを書かなくても動くが、
-             login-formの中のボタンはtypeを書かないとsubmitイベントが発火しない -->
+login-formの中のボタンはtypeを書かないとsubmitイベントが発火しない -->
             <!-- enterキーでもsubmitイベントが発火する -->
             <button type="submit">ログイン</button>
         </form>
-        <p id="message"></p>
+        <div id="message"></div>
         </section>
 
         <!-- ログイン後の表示。　hiddenは部品を隠すための属性です -->
@@ -39,7 +39,7 @@
                 <input type="text" id="series-name" placeholder="シリーズ名" required>
                 <button type="submit">登録</button>
             </form>
-            <p id="series-message"></p>
+            <div id="series-message"></div>
         </section>
 
         <!-- Supabase-jsをインターネットから読込。先に読み込まないとapp.js上で使用できない -->

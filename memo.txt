@@ -1,0 +1,10 @@
+{
+    "code": "42501",
+    "details": null,
+    "hint": "Grant the required privileges to the current role 
+     with: GRANT INSERT ON public.series TO authenticated;",
+    "message": "permission denied for table series"
+}
+seriesテーブルに触る権限が無い。
+GRANT=権限。そのテーブルを触ってよい人かどうか
+RLS=行の制限。触ってよいテーブルの中で、どの行まで見られるか

@@ -10,6 +10,28 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 console.log('接続の準備ができました',sb);
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// エラーを画面に出す共通関数
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+function showError(target, userMessage, error) {
+    target.textContent = userMessage; //中身を入れ替える
+    if (!error) return; //errorが無ければ終了
+    //部品作成
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = '詳細';
+    //エラー内容を表示用に作成
+    const pre = document.createElement('pre');
+    pre.textContent = [error.code, error.message, error.hint, error.details]
+        .filter(Boolean)    //からの項目を除く
+        .join('\n');        //改行して繋ぐ
+    //作った部品を別の部品の中に入れる
+    details.appendChild(summary);
+    details.appendChild(pre);
+    target.appendChild(details);
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // ログインフォーム→submit
@@ -93,11 +115,11 @@ seriesForm.addEventListener('submit', async (e) => {
     // 結果表示　errorがあれば追加失敗、なければ成功
     if (error) {
         if (error.code === '23505') { // 23505は一意制約違反のエラーコードです。
-            seriesMessage.textContent = 'このシリーズはすでに登録されています';
+            showError(seriesMessage, 'このシリーズはすでに登録されています', error);
         }
         else { 
             console.error(error);
-            seriesMessage.textContent = 'シリーズの登録に失敗しました';
+            showError(seriesMessage, 'シリーズの登録に失敗しました', error);
         }
     }
     else {
@@ -106,3 +128,5 @@ seriesForm.addEventListener('submit', async (e) => {
     }
     });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+
