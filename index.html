@@ -11,10 +11,12 @@
     </head>
     <body>
         <h1>本棚</h1>
+
         <!-- ログインフォーム -->
         <section id="login-section">
             <h2>ログイン</h2>
         <form id="login-form">
+            <!-- required属性は、入力必須項目を示す -->
             <input type="email" id="email" placeholder="メールアドレス" autocomplete="username" required>
             <input type="password" id="password" placeholder="パスワード" autocomplete="current-password" required>
             <!--submitボタンを押すと、formのsubmitイベントが発火する -->
@@ -25,11 +27,19 @@
         </form>
         <p id="message"></p>
         </section>
+
         <!-- ログイン後の表示。　hiddenは部品を隠すための属性です -->
         <section id="app-section" hidden>
             <p>ログイン中です</p>
             <!-- enterキーでは発火しないボタン -->
             <button id="logout-button">ログアウト</button>
+            
+            <h2>シリーズ登録</h2>
+            <form id="series-form">
+                <input type="text" id="series-name" placeholder="シリーズ名" required>
+                <button type="submit">登録</button>
+            </form>
+            <p id="series-message"></p>
         </section>
 
         <!-- Supabase-jsをインターネットから読込。先に読み込まないとapp.js上で使用できない -->

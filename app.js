@@ -30,9 +30,11 @@ form.addEventListener('submit', async (e) => {
     if (error) {
         console.error(error);
         message.textContent = 'ログインに失敗しました';
+        password.value = ''; //パスワード欄を空にする
     }
     else {
         message.textContent = 'ログインに成功しました';
+        form.reset(); //フォームの入力内容をリセットする
     }
 });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -62,7 +64,7 @@ sb.auth.onAuthStateChange((event, session) => {
 
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// ログアウトボタンのクリックイベント→サインアウト
+// ログイン後画面：ログアウトボタンのクリックイベント→サインアウト
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // htmlのlogout-buttonを取得する
 const logoutButton = document.getElementById('logout-button');
@@ -71,4 +73,35 @@ const logoutButton = document.getElementById('logout-button');
 logoutButton.addEventListener('click', async () => {
     await sb.auth.signOut();
 });
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ログイン後画面：シリーズフォーム→submit
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// htmlのseries-form、series-messageを取得する
+const seriesForm = document.getElementById('series-form');
+const seriesMessage = document.getElementById('series-message');
+
+// submitイベント→シリーズ追加ボタンが押されたときに発動
+seriesForm.addEventListener('submit', async (e) => {
+    e.preventDefault(); //ページの再読み込みを止める
+    // フォームから入力されたシリーズ名を取得する。trim()は前後の空白を削除するメソッドです。
+    const name = document.getElementById('series-name').value.trim();
+    // name列に、変数nameの値を挿入する。insert()はデータベースにデータを追加するメソッドです。
+    const { error } = await sb.form('series').insert({ name: name});
+    // 結果表示　errorがあれば追加失敗、なければ成功
+    if (error) {
+        if (error.code === '23505') { // 23505は一意制約違反のエラーコードです。
+            seriesMessage.textContent = 'このシリーズはすでに登録されています';
+        }
+        else { 
+            console.error(error);
+            seriesMessage.textContent = 'シリーズの登録に失敗しました';
+        }
+    }
+    else {
+        seriesMessage.textContent = 'シリーズの登録に成功しました';
+        seriesForm.reset(); //フォームの入力内容をリセットする
+    }
+    });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
