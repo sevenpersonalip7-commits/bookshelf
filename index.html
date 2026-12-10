@@ -8,7 +8,7 @@
         <title>本棚</title>
         <!-- アイコン表示 -->
         <link rel="icon" href="icon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" sizes="180x180" href="icon.svg">
+        <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
         <!-- cssファイル接続 -->
         <link rel="stylesheet" href="style.css">
     </head>
@@ -22,16 +22,13 @@
             <!-- required属性は、入力必須項目を示す -->
             <input type="email" id="email" placeholder="メールアドレス" autocomplete="username" required><br>
             <input type="password" id="password" placeholder="パスワード" autocomplete="current-password" required><br>
-            <!--submitボタンを押すと、formのsubmitイベントが発火する -->
-            <!-- idはtypeとは別の話。login-formの外のボタンはtypeを書かなくても動くが、
-login-formの中のボタンはtypeを書かないとsubmitイベントが発火しない -->
             <!-- enterキーでもsubmitイベントが発火する -->
             <button type="submit">ログイン</button>
         </form>
         <div id="message"></div>
         </section>
         
-        <section id="app-section">
+        <section id="app-section" hidden>
             <div class="action-buttons">
                 <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button><br>
                 <button type="button" class="open-modal-btn" data-modal-target="edit-series-modal">シリーズ編集</button><br>                                
@@ -76,8 +73,7 @@ login-formの中のボタンはtypeを書かないとsubmitイベントが発火
                     <button type="submit">登録</button>
                 </div>
             </form>
-            <div id="tags-message"></div>
-        </section>
+        </dialog>
 
 
         <!-- Supabase-jsをインターネットから読込。先に読み込まないとapp.js上で使用できない -->

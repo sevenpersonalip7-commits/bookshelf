@@ -1,0 +1,76 @@
+/* カラーコードの代わりに使える */
+/* 使い方：var(--primary) など */
+:root {
+  --danger: #ff6b6b;
+  --success: #51cf66;
+  --shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+
+ /* ===== iPhone向け：勝手にズームしないための設定 ===== */
+
+/* 文字サイズの自動拡大（横向きにしたとき等）を止める */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 基準の文字サイズ */
+body {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* 入力欄は16px以上（これが一番大事） */
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+}
+
+/* ボタンは指で押しやすい高さ（Appleの目安は44px）に */
+button {
+  font-family: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 8px 16px;
+  touch-action: manipulation;   /* ダブルタップでの拡大を防ぐ */
+}
+
+/* トースト通知 */
+.toast {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 400;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+ 
+.toast.show {
+  opacity: 1;
+}
+ 
+.toast-success {
+  background: var(--success);
+  color: #fff;
+}
+ 
+.toast-error {
+  background: var(--danger);
+  color: #fff;
+}
+ 
+.toast-warning {
+  background: #f59e0b;
+  color: #fff;
+}
