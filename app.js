@@ -34,6 +34,53 @@ function showError(target, userMessage, error) {
 
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// トースト通知を表示する関数
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+function showToast(message, type = 'success', callback = null) {
+  // ✅【追加】既存のトースト通知があれば削除
+const existingToasts = document.querySelectorAll('.toast');
+existingToasts.forEach(t => {
+    t.classList.remove('show');
+    setTimeout(() => t.remove(), 300);
+});
+
+const toast = document.createElement('div');
+toast.className = `toast toast-${type}`;
+toast.textContent = message;
+
+document.body.appendChild(toast);
+
+  // show クラスを追加（CSSで opacity: 1 になる）
+setTimeout(() => {
+    toast.classList.add('show');
+}, 10);
+
+  // クリックで閉じる
+toast.addEventListener('click', () => {
+    toast.classList.remove('show');
+    setTimeout(() => {
+    toast.remove();
+    if (callback) callback();
+    }, 300);
+    });
+
+  // 3秒後に自動削除
+    setTimeout(() => {
+        if (toast.parentNode) {
+            toast.classList.remove('show');
+            setTimeout(() => {
+                if (toast.parentNode) toast.remove();
+            }, 300);
+        }
+    }, 3000);
+}
+
+
+
+
+
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // ログインフォーム→submit
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // htmlのlogin-form、messageを取得する
@@ -53,10 +100,12 @@ form.addEventListener('submit', async (e) => {
         console.error(error);
         message.textContent = 'ログインに失敗しました';
         password.value = ''; //パスワード欄を空にする
+        showToast('⚠️ エラー：ログインに失敗しました', 'warning');
     }
     else {
         message.textContent = 'ログインに成功しました';
         form.reset(); //フォームの入力内容をリセットする
+        showToast('✅ 正常：ログインに成功しました');
     }
 });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -97,11 +146,6 @@ logoutButton.addEventListener('click', async () => {
 });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// ログイン後画面：ボタンクリック
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-
-
 
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -109,29 +153,33 @@ logoutButton.addEventListener('click', async () => {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // htmlのseries-form、series-messageを取得する
 const seriesForm = document.getElementById('add-series-form');
-const seriesMessage = document.getElementById('series-message');
+const seriesMessage = document.getElementById('add-series-message');
 
 // submitイベント→シリーズ追加ボタンが押されたときに発動
 seriesForm.addEventListener('submit', async (e) => {
     e.preventDefault(); //ページの再読み込みを止める
     // フォームから入力されたシリーズ名を取得する。trim()は前後の空白を削除するメソッドです。
-    const name = document.getElementById('series-name').value.trim();
-    const memo =document.getElementById('series-memo').value.trim();
+    const name = document.getElementById('add-series-name').value.trim();
+    const memo =document.getElementById('add-series-memo').value.trim();
     // name列に、変数nameの値を挿入する。insert()はデータベースにデータを追加するメソッドです。
     const { error } = await sb.from('series').insert({ name: name, memo});
     // 結果表示　errorがあれば追加失敗、なければ成功
     if (error) {
         if (error.code === '23505') { // 23505は一意制約違反のエラーコードです。
             showError(seriesMessage, 'このシリーズはすでに登録されています', error);
+                showToast('⚠️ エラー：このシリーズはすでに登録されています', 'warning');
         }
         else { 
             console.error(error);
             showError(seriesMessage, 'シリーズの登録に失敗しました', error);
+                    showToast('⚠️ エラー：シリーズの登録に失敗しました', 'warning');
         }
     }
     else {
         seriesMessage.textContent = 'シリーズの登録に成功しました';
+                showToast('✅ 正常：シリーズの登録に成功しました');
         seriesForm.reset(); //フォームの入力内容をリセットする
+        document.querySelectorAll('.open-modal-btn').click();
     }
     });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -139,7 +187,7 @@ seriesForm.addEventListener('submit', async (e) => {
 
 
 
-// 下記、お遊びなので注意。
+
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // ダイアログ開くボタン共通処理

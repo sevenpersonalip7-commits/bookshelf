@@ -8,6 +8,7 @@
         <title>本棚</title>
         <!-- アイコン表示 -->
         <link rel="icon" href="icon.svg" type="image/svg+xml">
+        <link rel="apple-touch-icon" sizes="180x180" href="icon.svg">
         <!-- cssファイル接続 -->
         <link rel="stylesheet" href="style.css">
     </head>
@@ -19,8 +20,8 @@
             <h2>ログイン</h2>
         <form id="login-form">
             <!-- required属性は、入力必須項目を示す -->
-            <input type="email" id="email" placeholder="メールアドレス" autocomplete="username" required>
-            <input type="password" id="password" placeholder="パスワード" autocomplete="current-password" required>
+            <input type="email" id="email" placeholder="メールアドレス" autocomplete="username" required><br>
+            <input type="password" id="password" placeholder="パスワード" autocomplete="current-password" required><br>
             <!--submitボタンを押すと、formのsubmitイベントが発火する -->
             <!-- idはtypeとは別の話。login-formの外のボタンはtypeを書かなくても動くが、
 login-formの中のボタンはtypeを書かないとsubmitイベントが発火しない -->
@@ -32,10 +33,10 @@ login-formの中のボタンはtypeを書かないとsubmitイベントが発火
         
         <section id="app-section">
             <div class="action-buttons">
-                <button type="button" class="open-modal-btn" data-modal-target="series-add-modal">シリーズ登録</button><br>
-                <button type="button" class="open-modal-btn" data-modal-target="series-edit-modal">シリーズ編集</button><br>                                
-                <button type="button" class="open-modal-btn" data-modal-target="tags-add-modal">タグ登録</button><br>
-                <button type="button" class="open-modal-btn" data-modal-target="tags-edit-modal">タグ編集</button>
+                <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button><br>
+                <button type="button" class="open-modal-btn" data-modal-target="edit-series-modal">シリーズ編集</button><br>                                
+                <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button><br>
+                <button type="button" class="open-modal-btn" data-modal-target="edit-tags-modal">タグ編集</button>
 
             </div>
 
@@ -44,30 +45,36 @@ login-formの中のボタンはtypeを書かないとsubmitイベントが発火
         </section>
         
         <!-- シリーズ -->
-        <dialog id="series-add-modal">
+        <dialog id="add-series-modal">
             <h2>シリーズ登録</h2>
             <form id="add-series-form">
                 <div class="form-item">
                     <label for="add-series-name">シリーズ名</label> <br>
-                    <input type="text" id="series-name" placeholder="例：天官賜福　※巻数は記載しない" required><br>
+                    <input type="text" id="add-series-name" placeholder="例：天官賜福,魔道祖師..." required><br>
                     <label for="add-series-memo">メモ</label><br>
-                    <input type="text" id="series-memo" placeholder="任意"><br>
+                    <input type="text" id="add-series-memo" placeholder="任意"><br>
                 </div>
-                <div id="series-message"></div>
+                <div class="error-message" id="add-series-message"></div>
                 <div class="modal-actions">
-                <button type="button" class="close-btn" id="close-btn">キャンセル</button>
-                <button type="submit">登録</button>
+                    <button type="button" class="close-btn" id="close-btn">キャンセル</button>
+                    <button type="submit">登録</button>
                 </div>
             </form>
         </dialog>
         
         <!-- タグ -->
-        <dialog id="tags-add-modal">
-            <form id="add-form">
-                <h2>タグ登録</h2>
-                <input type="text" id="tags-name" placeholder="タグ名" required><br>
-                <button type="button" class="close-btn">キャンセル</button>
-                <button type="submit">登録</button>
+        <dialog id="add-tags-modal">
+            <h2>タグ登録</h2>
+            <form id="add-tags-form">
+                <div class="form-item">
+                    <label for="add-tags-name">タグ名</label> <br>
+                    <input type="text" id="add-tags-name" placeholder="例：NL,BL,GL,TL..." required><br>
+                </div>
+                <div class="error-message" id="add-tags-message"></div>
+                <div class="modal-actions">
+                    <button type="button" class="close-btn">キャンセル</button>
+                    <button type="submit">登録</button>
+                </div>
             </form>
             <div id="tags-message"></div>
         </section>
