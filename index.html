@@ -15,7 +15,7 @@
     <body>
         <h1>本棚</h1>
 
-        <!-- ログインフォーム -->
+        <!-- ログイン画面 -->
         <section id="login-section">
             <h2>ログイン</h2>
         <form id="login-form">
@@ -28,20 +28,31 @@
         <div id="message"></div>
         </section>
         
+        <!-- ログイン後画面 -->
         <section id="app-section" hidden>
+            <!-- 各種登録ボタン -->
             <div class="action-buttons">
-                <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button><br>
-                <button type="button" class="open-modal-btn" data-modal-target="edit-series-modal">シリーズ編集</button><br>                                
-                <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button><br>
-                <button type="button" class="open-modal-btn" data-modal-target="edit-tags-modal">タグ編集</button>
-
+                <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button>
+                <!-- <button type="button" class="open-modal-btn" data-modal-target="edit-series-modal">シリーズ編集</button> -->
+                <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button>
+                <!-- <button type="button" class="open-modal-btn" data-modal-target="edit-tags-modal">タグ編集</button> -->
             </div>
+            <!-- シリーズ一覧画面 -->
+            <section id="series-section" >
+                <h2>シリーズ一覧</h2>
+                <p id="series-empty" hidden>まだシリーズがありません</p>
+                <ul id="series-list" class="series-list"></ul>
+            </section>
+
 
             <!-- enterキーでは発火しないボタン -->
             <button id="logout-button">ログアウト</button>
         </section>
         
+        <!-- ------------------------------------------ -->
         <!-- シリーズ -->
+        <!-- ------------------------------------------ -->
+        <!-- シリーズ登録モーダル -->
         <dialog id="add-series-modal">
             <h2>シリーズ登録</h2>
             <form id="add-series-form">
@@ -53,13 +64,37 @@
                 </div>
                 <div class="error-message" id="add-series-message"></div>
                 <div class="modal-actions">
-                    <button type="button" class="close-btn" id="close-btn">キャンセル</button>
-                    <button type="submit">登録</button>
+                    <button type="button" class="close-btn">キャンセル</button>
+                    <button type="submit" class="submit-btn">登録</button>
                 </div>
             </form>
         </dialog>
+        <!-- シリーズ編集モーダル -->
+        <dialog id="edit-series-modal">
+            <h2>シリーズ編集</h2>
+            <form id="edit-series-form">
+                <input type="hidden" id="edit-series-id"><!--idを覚えておくための箱-->
+                <div class="form-item">
+                    <label for="edit-series-name">シリーズ名</label> <br>
+                    <input type="text" id="edit-series-name" placeholder="例：天官賜福,魔道祖師..." required><br>
+                    <label for="edit-series-memo">メモ</label><br>
+                    <input type="text" id="edit-series-memo" placeholder="任意"><br>
+                </div>
+                <div class="error-message" id="edit-series-message"></div>
+                <div class="modal-actions">
+                    <button type="button" class="close-btn">キャンセル</button>
+                    <button type="submit" class="submit-btn">更新</button>
+                </div>
+            </form>
+        </dialog>
+        <!-- ------------------------------------------ -->
+
+
         
+        <!-- ------------------------------------------ -->
         <!-- タグ -->
+        <!-- ------------------------------------------ -->
+        <!-- タグ登録モーダル -->
         <dialog id="add-tags-modal">
             <h2>タグ登録</h2>
             <form id="add-tags-form">
@@ -70,11 +105,26 @@
                 <div class="error-message" id="add-tags-message"></div>
                 <div class="modal-actions">
                     <button type="button" class="close-btn">キャンセル</button>
-                    <button type="submit">登録</button>
+                    <button type="submit" class="submit-btn">登録</button>
                 </div>
             </form>
         </dialog>
-
+        <!-- タグ編集モーダル -->
+        <dialog id ="edit-tags-modal">
+            <h2>タグ編集</h2>
+            <form id="edit-tags-form">
+                <div class="form-item">
+                    <label for="edit-tags-name">タグ名</label> <br>
+                    <input type="text" id="edit-tags-name" placeholder="例：NL,BL,GL,TL..." required><br>
+                </div>
+                <div class="error-message" id="edit-tags-message"></div>
+                <div class="modal-actions">
+                    <button type="button" class="close-btn">キャンセル</button>
+                    <button type="submit" class="submit-btn">更新</button>
+                </div>
+            </form>
+        </dialog>
+        <!-- ------------------------------------------ -->
 
         <!-- Supabase-jsをインターネットから読込。先に読み込まないとapp.js上で使用できない -->
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

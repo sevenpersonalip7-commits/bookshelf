@@ -1,9 +1,20 @@
 /* カラーコードの代わりに使える */
 /* 使い方：var(--primary) など */
 :root {
-  --danger: #ff6b6b;
+  --error: #ff6b6b;
   --success: #51cf66;
+  --warning: #f59e0b;
   --shadow: 0 2px 8px rgba(0,0,0,0.4);
+  --black: #00000000;
+}
+
+style · CSS
+*{
+    width: 100%;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
 }
 
  /* ===== iPhone向け：勝手にズームしないための設定 ===== */
@@ -24,21 +35,39 @@ body {
 input,
 select,
 textarea {
+  width: 100%;
   font-family: inherit;
   font-size: 16px;
   padding: 10px 12px;
 }
 
+/* -------------------------------------- */
+/* ボタン関係 */
+/* -------------------------------------- */
+/* モーダル画面のボタンは横並び表示（キャンセル、登録） */
+.modal-actions{
+  display:flex;
+  gap: 8px
+}
+/* モーダルを開くボタン */
+
 /* ボタンは指で押しやすい高さ（Appleの目安は44px）に */
 button {
   font-family: inherit;
+  width: 100%;
   font-size: 16px;
   min-height: 44px;
   padding: 8px 16px;
+  margin: 10px auto;
   touch-action: manipulation;   /* ダブルタップでの拡大を防ぐ */
 }
+/* -------------------------------------- */
 
+
+
+/* -------------------------------------- */
 /* トースト通知 */
+/* -------------------------------------- */
 .toast {
   position: fixed;
   top: 70px;
@@ -46,7 +75,7 @@ button {
   transform: translateX(-50%);
   padding: 10px 20px;
   border-radius: 99px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 400;
   z-index: 9999;
   opacity: 0;
@@ -55,22 +84,81 @@ button {
   box-shadow: var(--shadow);
   pointer-events: none;
 }
- 
 .toast.show {
   opacity: 1;
 }
- 
 .toast-success {
   background: var(--success);
   color: #fff;
 }
- 
 .toast-error {
-  background: var(--danger);
+  background: var(--error);
   color: #fff;
 }
- 
 .toast-warning {
-  background: #f59e0b;
+  background: var(--warning);
   color: #fff;
 }
+/* -------------------------------------- */
+
+
+/* -------------------------------------- */
+/* ダイアログ関係 */
+/* -------------------------------------- */
+/* 開いている dialog を画面下側に寄せる */
+dialog[open] {
+  position: fixed;
+  top: auto;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin: 0 auto;               /* 標準の margin: auto による中央寄せを解除 */
+  width: 100%;
+  max-width: 540px;             /* iPad や PC でも広がりすぎない上限 */
+  max-height: 85dvh;            /* 画面高さの85%までに収める */
+  border: none;
+  box-shadow: var(--shadow);
+  border-radius: 16px 16px 0 0; /* 上の角だけ丸める */
+  padding: 20px;
+  overflow-y: auto;             /* 中身が多いときはダイアログ内だけスクロール */
+  overscroll-behavior: contain; /* ダイアログ端のスクロールが背景へ抜けるのを防ぐ */
+}
+/* 背景（::backdrop）の影色設定 */
+dialog::backdrop {
+  color: var(--black);
+}
+/* エラー詳細の折り返し設定 */
+.error-message pre {
+  white-space: pre-wrap;      /* 改行(\n)を維持しつつ、幅を超えたら折り返す */
+  overflow-wrap: anywhere;    /* スペースのない長い英単語や文字列も途中で折り返す */
+  word-break: break-word;     /* ブラウザ互換のための折り返し補助 */
+  max-width: 100%;            /* 親要素（ダイアログや枠）を超えないようにする */
+  font-size: 14px;            /* 少し小さめにして読みやすく（任意） */
+  margin-top: 6px;            /* 「詳細」との間に少し余白を作る（任意） */
+  text-align: left;           /* 親が中央寄せでも左揃えで見やすくする（任意） */
+}
+/* -------------------------------------- */
+
+
+/* -------------------------------------- */
+/* シリーズ一覧 　仮画像埋め込み希望*/
+/* -------------------------------------- */
+.series-list {
+  list-style: none;
+  padding: 0;
+}
+.series-item {
+  display: block;
+  text-align: left;
+  margin-bottom: 8px;
+}
+.series-name {
+  display: block;
+  font-weight: 500;
+}
+.series-memo {
+  display: block;
+  font-size: 14px;
+  opacity: 0.7;
+}
+/* -------------------------------------- */
