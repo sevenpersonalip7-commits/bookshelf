@@ -13,7 +13,11 @@
         <link rel="stylesheet" href="style.css">
     </head>
     <body>
-        <h1>本棚</h1>
+        <!-- アプリヘッダー -->
+        <div id="title">
+            <button type="button" class="open-modal-btn" data-modal-target="hamburger-menu-modal" id="hamburger-menu-button" hidden>:</button><!--ハンバーガーメニューボタン（ログイン後表示）-->
+            <h1 id="header-title">本棚</h1><!--アプリタイトル-->
+        </div>
 
         <!-- ログイン画面 -->
         <section id="login-section">
@@ -25,30 +29,84 @@
             <!-- enterキーでもsubmitイベントが発火する -->
             <button type="submit">ログイン</button>
         </form>
-        <div id="message"></div>
+        <div class = "error-message" id="login-message"></div>
         </section>
         
         <!-- ログイン後画面 -->
         <section id="app-section" hidden>
-            <!-- 各種登録ボタン -->
-            <div class="action-buttons">
-                <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button>
-                <!-- <button type="button" class="open-modal-btn" data-modal-target="edit-series-modal">シリーズ編集</button> -->
-                <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button>
-                <!-- <button type="button" class="open-modal-btn" data-modal-target="edit-tags-modal">タグ編集</button> -->
-            </div>
+
+            <!-- ハンバーガーメニューダイアログ -->
+            <dialog id="hamburger-menu-modal">
+                <h2>メニュー</h2>
+                <!-- 各種登録ボタン -->
+                <div class="action-buttons">
+                    <button type="button" class="close-btn">×</button>
+                    <button type="button" class="open-modal-btn" data-modal-target="add-book-modal">本の登録</button>
+                    <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button>
+                    <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button>
+                </div>
+                <!-- enterキーでは発火しないボタン -->
+                <button id="logout-button">ログアウト</button>
+            </dialog>
+
             <!-- シリーズ一覧画面 -->
-            <section id="series-section" >
-                <h2>シリーズ一覧</h2>
-                <p id="series-empty" hidden>まだシリーズがありません</p>
-                <ul id="series-list" class="series-list"></ul>
+            <div id ="series-list-view">
+                <section id="series-section" >
+                    <h2>シリーズ一覧</h2>
+                    <p id="series-empty" hidden>まだシリーズがありません</p>
+                    <ul id="series-list" class="series-list"></ul>
+                </section>
+            </div>
+
+            <!-- シリーズ詳細画面 -->
+            <div id ="series-detail-view" hidden>
+                <section id="series-detail-section" >
+                <div class="detail-actions">
+                    <button type="button" class ="back-btn" id = "back-to-list-btn">＜一覧</button><!--一覧へ戻るボタン-->
+                    <button type="button" class="delete-btn" id="delete-series-btn">削除</button><!--削除ボタン-->
+                    <button type="button" class="open-modal-btn" data-modal-target="edit-series-modal">編集</button><!--編集ボタン-->                    
+                </div>
+                <h2 id="detail-series-name"></h2><!--シリーズ名-->
+                <p id="detail-series-memo"></p><!--メモ-->
+                <h3>収録している本</h3>
+                <p>本の登録ができたらここに並べる</p>
             </section>
+            </div>
 
 
-            <!-- enterキーでは発火しないボタン -->
-            <button id="logout-button">ログアウト</button>
         </section>
         
+        <!-- ------------------------------------------ -->
+        <!-- 本 -->
+        <!-- ------------------------------------------ -->
+        <!-- 本登録モーダル -->
+        <dialog id="add-book-modal">
+            <h2>本の登録</h2>
+            <form id="isbn-search-form">
+                <label for="isbn-input">ISBN（13桁）</label><br>
+                <input type="text" id="isbn-input" inputmode="numeric" autocomplete="off" placeholder="978から始まる13桁" required>
+                <div class="error-message" id="add-book-message"></div>
+                <button type="submit">検索</button>
+            </form>
+
+            <!-- 取得情報 -->
+            <div id="book-preview" class="book-preview" hidden>
+                <div class="book-cover" id="preview-cover"></div>
+                    <div class="book-info">
+                    <p id="preview-title" class="book-title"></p>
+                    <p id="preview-author"></p>
+                    <p id="preview-publisher"></p>
+                    <p id="preview-release-date"></p>
+                </div>
+            </div>
+
+        <div class="modal-actions">
+        <button type="button" class="close-btn">×</button>
+        </div>
+        </dialog>
+
+
+
         <!-- ------------------------------------------ -->
         <!-- シリーズ -->
         <!-- ------------------------------------------ -->
@@ -64,11 +122,12 @@
                 </div>
                 <div class="error-message" id="add-series-message"></div>
                 <div class="modal-actions">
-                    <button type="button" class="close-btn">キャンセル</button>
+                    <button type="button" class="close-btn">×</button>
                     <button type="submit" class="submit-btn">登録</button>
                 </div>
             </form>
         </dialog>
+
         <!-- シリーズ編集モーダル -->
         <dialog id="edit-series-modal">
             <h2>シリーズ編集</h2>
@@ -81,8 +140,8 @@
                     <input type="text" id="edit-series-memo" placeholder="任意"><br>
                 </div>
                 <div class="error-message" id="edit-series-message"></div>
-                <div class="modal-actions">
-                    <button type="button" class="close-btn">キャンセル</button>
+                <div class="modal-actions"> <!--ボタン-->
+                    <button type="button" class="close-btn" aria-label="閉じる">×</button> <!--閉じるボタン-->
                     <button type="submit" class="submit-btn">更新</button>
                 </div>
             </form>
@@ -104,7 +163,7 @@
                 </div>
                 <div class="error-message" id="add-tags-message"></div>
                 <div class="modal-actions">
-                    <button type="button" class="close-btn">キャンセル</button>
+                    <button type="button" class="close-btn">×</button>
                     <button type="submit" class="submit-btn">登録</button>
                 </div>
             </form>
@@ -119,7 +178,7 @@
                 </div>
                 <div class="error-message" id="edit-tags-message"></div>
                 <div class="modal-actions">
-                    <button type="button" class="close-btn">キャンセル</button>
+                    <button type="button" class="close-btn">×</button>
                     <button type="submit" class="submit-btn">更新</button>
                 </div>
             </form>

@@ -6,11 +6,16 @@
   --warning: #f59e0b;
   --shadow: 0 2px 8px rgba(0,0,0,0.4);
   --black: #00000000;
+  --white: #fff;
+  --gray: #666;
 }
 
-style · CSS
+/* style · CSS
 *{
     width: 100%;
+} */
+[hidden] {
+  display: none !important;
 }
 
 *, *::before, *::after {
@@ -31,6 +36,8 @@ body {
   line-height: 1.6;
 }
 
+
+
 /* 入力欄は16px以上（これが一番大事） */
 input,
 select,
@@ -41,18 +48,66 @@ textarea {
   padding: 10px 12px;
 }
 
+/* エラーメッセージ */
+.error-message {
+  color: var(--error);
+}
+
+
+
+/* -------------------------------------- */
+/* ハンバーガーメニュー、タイトルヘッダー */
+/* -------------------------------------- */
+/* アプリタイトルは中央上に表示 */
+#title {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: 50px;                 /* タイトルバーの高さを決めておくと縦中央が安定 */
+  padding: 0 16px;
+  background: var(--white);
+  border-bottom: 1px solid #ddddddc3;
+  display: flex;
+  align-items: center;          /* 左のボタンを縦中央に揃える */
+}
+#title h1 {
+position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: auto; /*先ほどの width: 100% を打ち消す*/
+  margin: 0;
+  font-size: 20px;
+  white-space: nowrap;          /* 改行してズレるのを防ぐ */
+  pointer-events: none;         /* タイトル部分がボタンのタップを邪魔しないようにする */
+}
+#hamburger-menu-button {
+position: relative;
+  z-index: 2;                   /* 念のため h1 より前面にして押しやすくする */
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--gray);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+/* -------------------------------------- */
+
+
 /* -------------------------------------- */
 /* ボタン関係 */
 /* -------------------------------------- */
-/* モーダル画面のボタンは横並び表示（キャンセル、登録） */
-.modal-actions{
-  display:flex;
-  gap: 8px
-}
-/* モーダルを開くボタン */
-
 /* ボタンは指で押しやすい高さ（Appleの目安は44px）に */
 button {
+  /* ボタンの初期デザイン（枠線や背景）を消してスッキリさせる */
+  background: transparent;
+  box-shadow: var(--shadow);/*ボタン範囲確認用。最後に消す*/
+  border: none;
   font-family: inherit;
   width: 100%;
   font-size: 16px;
@@ -61,6 +116,53 @@ button {
   margin: 10px auto;
   touch-action: manipulation;   /* ダブルタップでの拡大を防ぐ */
 }
+
+/* モーダル画面のボタンは横並び表示（キャンセル、登録） */
+.modal-actions{
+  display:flex;
+  gap: 8px
+}
+/* モーダルを開くボタン */
+
+
+/* モーダルを閉じるボタン */
+/* 右上の「×」ボタン */
+.close-btn {
+  position: absolute;
+  top: 12px;           /* 上からの余白 */
+  right: 12px;          /* 右からの余白 */
+  width: auto;
+  margin: 0;
+  padding: 4px 8px;
+  /* ×マークの大きさや色 */
+  font-size: 24px;
+  line-height: 1;
+  color: var(--gray);
+  cursor: pointer;
+}
+
+/* 詳細画面ボタン */
+.detail-actions {
+  display:flex;
+  gap: 100px;
+  width: auto;
+  margin: 0;
+  padding: 4px 8px 0px 0px;
+  /* ×マークの大きさや色 */
+  font-size: 24px;
+  line-height: 1;
+  color: var(--gray);
+  cursor: pointer;
+}
+.detail-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.delete-btn {
+  margin-left: auto;   /* 余った場所を、左の余白として全部使う → 右端に寄る */
+}
+
 /* -------------------------------------- */
 
 
@@ -105,9 +207,40 @@ button {
 /* -------------------------------------- */
 /* ダイアログ関係 */
 /* -------------------------------------- */
+/* ハンバーガーメニュー画面 */
+#hamburger-menu-modal[open] {
+display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: auto;                  /* dialog[open] の right: 0 を打ち消す */
+  margin: 0;  
+  margin: 0 auto;               /* 標準の margin: auto による中央寄せを解除 */
+  width: 45vw; 
+  min-width: 220px;             /* 小さすぎるスマホで狭くなりすぎない下限 */
+  max-width: 320px;             /* iPad や PC で広くなりすぎない上限 */
+  height: 100dvh;               /* 画面の上から下までいっぱい */
+  max-height: 100dvh;           /* dialog[open] の 85dvh を上書き */
+  border: none;
+  box-shadow: var(--shadow);
+  border-radius: 16px 16px 0 0; /* 上の角だけ丸める */
+  padding: 20px;
+  overflow-y: auto;             /* 中身が多いときはダイアログ内だけスクロール */
+  overscroll-behavior: contain; /* ダイアログ端のスクロールが背景へ抜けるのを防ぐ */
+  border-radius: 0 16px 16px 0; /*右側の角だけ少し丸める（角張らせるなら 0）*/
+}
+/* ログアウトボタン */
+#logout-button {
+margin-top: auto;
+  margin-bottom: 0;
+}
+
 /* 開いている dialog を画面下側に寄せる */
 dialog[open] {
-  position: fixed;
+  position: relative;
+  /* position: fixed; */
   top: auto;
   bottom: 0;
   left: 0;
@@ -162,3 +295,76 @@ dialog::backdrop {
   opacity: 0.7;
 }
 /* -------------------------------------- */
+
+
+
+
+
+
+
+
+
+/* -------------------------------------- */
+/* 本関係 */
+/* -------------------------------------- */
+.book-preview {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;   /* 上にそろえる */
+  margin-top: 16px;
+}
+
+/* ★ これが大事（下の説明を見てください） */
+.book-preview[hidden] {
+  display: none;
+}
+
+.book-cover {
+  width: 96px;
+  flex-shrink: 0;            /* 文字が長くても、表紙は縮ませない */
+  aspect-ratio: 2 / 3;
+  background: #e5e5e5;
+  overflow: hidden;
+}
+
+.book-info {
+  flex: 1;                   /* 残りの幅を全部使う */
+  min-width: 0;              /* 長いタイトルが、はみ出さずに折り返せるようにする */
+}
+
+.book-title {
+  font-weight: 500;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;   /* 長い文字を、途中で折り返す */
+}
+
+.book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;        /* 枠いっぱいに、比率を保って表示 */
+}
+
+.no-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #777;
+  font-size: 14px;
+}
+
+@media (max-width: 360px) {
+  .book-preview {
+    flex-direction: column;   /* 縦に並べる */
+    align-items: center;      /* 真ん中にそろえる */
+    text-align: center;
+  }
+}
+
+/* 画像真ん中に置く場合 */
+/* .book-preview {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+} */

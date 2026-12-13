@@ -10,6 +10,166 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 console.log('接続の準備ができました',sb);
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 書誌検索
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// isbnチェック
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+function validateIsbn(input) {
+    // 1. 全角を半角に直して、ハイフンと空白を取る
+    const s = input.normalize('NFKC').replace(/[-\s]/g, '');
+
+    // 2. 13桁の数字か
+    if (!/^\d{13}$/.test(s)) {
+        return { isbn: null, error: '13桁の数字で入力してください' };
+    }
+
+    // 3. 978 か 979 で始まるか
+    if (!s.startsWith('978') && !s.startsWith('979')) {
+        return { isbn: null, error: '978 または 979 で始まるISBNを入力してください' };
+    }
+
+    // 4. チェックディジットが合っているか
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+        sum += Number(s[i]) * (i % 2 === 0 ? 1 : 3);
+    }
+    const check = (10 - (sum % 10)) % 10;
+    if (check !== Number(s[12])) {
+        return { isbn: null, error: 'ISBNが正しくありません（チェックディジットが一致しません）' };
+    }
+
+    return { isbn: s, error: null };
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// isbnで検索
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+async function fetchBookFromOpenBD(isbn) {
+    const res = await fetch(`https://api.openbd.jp/v1/get?isbn=${isbn}`);
+    if (!res.ok) throw new Error(`openBD: ${res.status}`);   // 通信は成功したが、エラーの返事
+    const json = await res.json();
+    const item = json[0];
+    if (!item) return null;          // 収録されていない本は null
+
+    const s = item.summary;
+    return {
+        isbn: s.isbn,
+        title: s.title,
+        author: s.author,
+        publisher: s.publisher,
+        releaseDate: parsePubdate(s.pubdate),
+        coverUrl: s.cover || null,   // 空の文字なら null にそろえる
+        source: 'openbd'
+    };
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// pubdateの文字をdate型に入る形にする
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+function parsePubdate(str) {
+    if (!str || !/^\d+$/.test(str)) return null;   // 空、または数字以外は null
+    //8桁の場合2024-04-15
+    if (str.length === 8) {
+        return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
+    }
+    // 6桁の場合2024-04-01
+    if (str.length === 6) {
+        return `${str.slice(0, 4)}-${str.slice(4, 6)}-01`;
+    }
+    //4桁の場合2024-01-01
+    if (str.length === 4) {
+        return `${str}-01-01`;
+    }
+    return null;
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// isbn検索
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+const isbnSearchForm = document.getElementById('isbn-search-form');
+const addBookMessage = document.getElementById('add-book-message');
+const bookPreview = document.getElementById('book-preview');
+let bookDraft = null;   // 検索で取れた本の情報（F-5 の登録で使う）
+
+isbnSearchForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    bookPreview.hidden = true;
+    bookDraft = null;
+    addBookMessage.textContent = '';
+
+    // 1. ISBNを確かめる
+    const { isbn, error } = validateIsbn(document.getElementById('isbn-input').value);
+    if (error) {
+        showError(addBookMessage,error);
+        return;
+    }
+
+    // 2. 検索する
+    try {
+        const book = await fetchBookFromOpenBD(isbn);
+        if (book === null){ 
+            showError(addBookMessage,'このISBNは、見つかりませんでした')
+            return;
+        };
+        bookDraft = book;
+        renderBookPreview(book);//書誌情報を表示する
+    } catch (err) {
+        console.error(err);
+        showError(addBookMessage,'通信に失敗しました',err)
+    }
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 書誌情報反映
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 「NO IMAGE」の表示を作る（表紙が無いとき、読み込めないときに使う。シリーズ一覧でも使い回せる）
+function createNoImage() {
+    const el = document.createElement('span');
+    el.className = 'no-image';
+    el.textContent = 'NO IMAGE';
+    return el;
+}
+
+function renderBookPreview(book) {
+    // 文字の部分（値が無いときは、行ごと空にする）
+    document.getElementById('preview-title').textContent = book.title ?? '';
+    document.getElementById('preview-author').textContent = book.author ? `著者：${book.author}` : '';
+    document.getElementById('preview-publisher').textContent = book.publisher ? `出版社：${book.publisher}` : '';
+    // 発売日は、年月までの精度なので、年月だけ表示する（2024-04-01 → 2024-04）
+    document.getElementById('preview-release-date').textContent =
+        book.releaseDate ? `発売日：${book.releaseDate.slice(0, 7)}` : '';
+
+    // 表紙
+    const coverEl = document.getElementById('preview-cover');
+    coverEl.replaceChildren();
+    if (book.coverUrl) {
+        const img = document.createElement('img');
+        img.src = book.coverUrl;
+        img.alt = book.title ?? '';
+        // URL が切れていて読み込めなかったときは、NO IMAGE に差し替える
+        img.addEventListener('error', () => {
+            coverEl.replaceChildren(createNoImage());
+        });
+        coverEl.appendChild(img);
+    } else {
+        coverEl.appendChild(createNoImage());
+    }
+
+    bookPreview.hidden = false;   // プレビューを表示する
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+
+
+
+
 
 
 
@@ -38,7 +198,6 @@ function showError(target, userMessage, error) {
     target.appendChild(details);
 }
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // トースト通知を表示する関数(表示位置などはcssで対応)
@@ -95,15 +254,16 @@ toast.addEventListener('click', () => {
 
 
 // ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
-// 状態変化トリガーの関数
+// 状態変化、画面切り替え
 // ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
-
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // ログイン状態に応じた画面表示切替
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // htmlのlogin-sectionとapp-sectionを取得する
 const loginSection = document.getElementById('login-section');
 const appSection = document.getElementById('app-section');
+const hamburgerMenu =document.getElementById('hamburger-menu-button')
+const headerTitle =document.getElementById('header-title');//アプリタイトル部
 // ログインの状態が変わるときに呼ばれる関数
 sb.auth.onAuthStateChange((event, session) => {
     console.log(event);//何が起きているか観察する用
@@ -112,15 +272,18 @@ sb.auth.onAuthStateChange((event, session) => {
         setTimeout(loadSeries, 0);//シリーズデータ取得・描写※１呼吸置いてから実行
         // アプリ画面表示
         loginSection.hidden = true;
+        hamburgerMenu.hidden = false;
         appSection.hidden = false;
-
+        headerTitle.textContent='シリーズ一覧'
     }else {
         // ログアウト時データ削除
         seriesList = [];//シリーズデータ
         renderSeriesList();//シリーズデータ描写（描写済み画面の破棄）
         // ログイン画面表示
         loginSection.hidden = false;
+        hamburgerMenu.hidden = true;
         appSection.hidden = true;
+        headerTitle.textContent='本棚'
     }
     });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -130,17 +293,164 @@ sb.auth.onAuthStateChange((event, session) => {
 
 
 
+
+
+
+
 // ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
-// データ取得ー１件データ作成ー画面への描写関数
+// ボタンクリック処理
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ログインボタン
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// htmlのlogin-form、messageを取得する
+const loginForm = document.getElementById('login-form');
+const loginMessage = document.getElementById('login-message');
+//ログインフォームのsubmit(ログイン)ボタンが押されたとき発動
+loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault(); //ページの再読み込みを止める
+    // フォームから入力されたメールアドレスとパスワードを取得する
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    // ログインを試みる awaitは非同期処理の完了を待つためのキーワード
+    // data=ログイン成功時にセッション情報やユーザー情報が入る
+    // error＝ログイン失敗時にエラー情報が入る
+    const { data, error } = await sb.auth.signInWithPassword({ email, password});
+    // 結果表示　errorがあればログイン失敗、なければ成功
+    if (error) {
+        console.error(error);
+        showError(loginMessage,'ログインに失敗しました',error)
+        document.getElementById('password').value = ''; //パスワード欄を空にする
+        showToast('⚠️ エラー：ログインに失敗しました', 'warning');
+    }
+    else {
+        loginMessage.textContent = '';//メッセージ欄を空欄にする
+        loginForm.reset(); //フォームの入力内容をリセットする
+        showToast('✅ 正常：ログインに成功しました');
+    }
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ログアウトボタン
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// htmlのlogout-buttonを取得する
+const logoutButton = document.getElementById('logout-button');
+logoutButton.addEventListener('click', async () => {
+    // 開いているダイアログがあればすべて閉じる
+    document.querySelectorAll('dialog[open]').forEach((dialog) => {
+        dialog.close();
+    });
+    await sb.auth.signOut();//ログアウト実施
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ダイアログ開くボタン共通
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+document.querySelectorAll('.open-modal-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const targetid =btn.dataset.modalTarget;
+        const modal = document.getElementById(targetid)
+        if (modal) {
+            switch(targetid) {
+                case "edit-series-modal"://シリーズ詳細画面から項目をモーダルへコピー
+                document.getElementById('edit-series-id').value=currentSeriesId
+                const series =seriesList.find((s) => s.id === currentSeriesId)
+                document.getElementById('edit-series-name').value=series.name;
+                document.getElementById('edit-series-memo').value=series.memo;
+            };
+            modal.showModal();
+        }
+    });
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ダイアログキャンセルボタン共通
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+document.querySelectorAll('.close-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+        const dialog = e.target.closest('dialog');
+        if (dialog) { dialog.close(); }
+    });
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ダイアログ以外のエリアのクリック共通→ダイアログ閉じる
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+document.querySelectorAll('dialog').forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+        const rect = dialog.getBoundingClientRect();
+        const clickedInside =
+            event.clientX >= rect.left &&
+            event.clientX <= rect.right &&
+            event.clientY >= rect.top &&
+            event.clientY <= rect.bottom;
+    // ダイアログの枠（青いエリア）の外側をクリックしたときだけ閉じる
+        if (!clickedInside) {
+        dialog.close();
+        }
+        });
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// dialog.close()で発動：フォームがあればリセット
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+document.querySelectorAll('dialog').forEach((dialog) => {
+    dialog.addEventListener('close', () => {
+    dialog.querySelectorAll('form').forEach((form) => {
+    if (form) { form.reset(); }
+    dialog.querySelectorAll('.error-message').forEach((textContent) =>{
+    textContent=''
+    });
+        });
+    });
+
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 戻るボタン共通
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+document.querySelectorAll('.back-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        if (btn.id === 'back-to-list-btn') showSeriesListView();//シリーズ詳細画面→一覧画面
+        // 画面が増えたら、ここに足す
+    });
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
 // ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
 
+
+
+
+
+
+
+
+
+
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// 
+//                                  　シリーズ関連
+// 
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// 一覧表示関数　データ取得ー１件データ作成ー画面への描写　※登録処理成功後などにload~()を使用する
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // シリーズデータ取得
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // 配列準備、html要素取得
-let seriesList = [];
-const seriesListEl =document.getElementById('series-list');
-const seriesEmptyEl =document.getElementById('series-empty');
+let seriesList = [];//シリーズ一覧保持配列
+const seriesListEl =document.getElementById('series-list');//シリーズリスト表示用
+const seriesEmptyEl =document.getElementById('series-empty');//シリーズ一覧データなしの場合表示
 // データ取得関数
 async function loadSeries() {
     const { data, error } = await sb.from('series').select('id,name,memo').order('name');
@@ -149,12 +459,11 @@ async function loadSeries() {
         showToast('⚠️ エラー：シリーズの取得に失敗しました','warning');
         return;
     }else{
-        seriesList = data;
+        seriesList = data;//シリーズデータセット
         renderSeriesList(); //読み込んだデータを画面へ描写する関数を呼び出し
-    };
-};
+        if (currentSeriesId) renderSeriesDetailView();//詳細画面を開いているとき＝currentSeriesIdに値があるとき、詳細画面描写
+    }};
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // シリーズ１件データ作成 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -181,13 +490,11 @@ function createSeriesItem(series){
     // １件データとしてliにボタンを入れる
     const li =document.createElement('li');
     li.appendChild(button);
-    // 作成した１件データとしてliを返す
-    return li;
+    return li; // 作成した１件データとしてliを返す
 };
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// シリーズデータ描写-ログイン成功しているとき実行→onAuthStateChange
+// シリーズ一覧画面描写
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 function renderSeriesList() {
     seriesListEl.replaceChildren();//画面描写している一覧を空にする
@@ -201,48 +508,13 @@ function renderSeriesList() {
 };
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
-
-
-
-// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
-// ボタンクリック時の処理
-// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
-
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// ダイアログ開くボタン共通処理
+// シリーズ一覧クリック共通→シリーズ詳細画面表示
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-document.querySelectorAll('.open-modal-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        const targetid =btn.dataset.modalTarget;
-        const modal = document.getElementById(targetid)
-        if (modal) {
-            modal.showModal();
-        }
-    });
-});
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-
-
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// ダイアログキャンセルボタン共通処理
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-document.querySelectorAll('.close-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-        const dialog = e.target.closest('dialog');
-        const form = e.target.closest('form');
-        if (form) {
-            form.reset();
-        }
-        if (dialog) {
-            dialog.close();
-        }
-    });
-});
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// シリーズ一覧各ボタン共通処理
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+const seriesListView = document.getElementById('series-list-view');//シリーズ一覧画面
+const seriesDetailView = document.getElementById('series-detail-view');//シリーズ詳細画面
+let currentSeriesId = null;//一覧ボタンクリック時に渡すシリーズid
+// 
 seriesListEl.addEventListener('click', (e) => {
     //e.target=クリック部品、.closest()=押された部品から親に向かって検索。()のクラスを持つ最初の部品(=button)を返す
     const button = e.target.closest('.series-item');//検索するのはクラスなので注意
@@ -251,63 +523,108 @@ seriesListEl.addEventListener('click', (e) => {
     const id =button.dataset.id;
     const series =seriesList.find((s) => s.id === id);//配列から条件に合う最初の１件を探す
     if (!series) return;//シリーズ１件データが取得できなければ終了
-    // 編集欄に値を入れる
-    document.getElementById('edit-series-id').value =series.id;
-    document.getElementById('edit-series-name').value =series.name;
-    document.getElementById('edit-series-memo').value =series.memo ?? '';
-    //エラー表示削除
-    document.getElementById('edit-series-message').textContent ='';
-    // 編集モーダルを開く
-    document.getElementById('edit-series-modal').showModal();
+    currentSeriesId = id;
+    seriesListView.hidden = true;
+    seriesDetailView.hidden = false;
+    headerTitle.textContent='シリーズ詳細'//アプリタイトル部変更
+    renderSeriesDetailView();//シリーズ詳細画面を描写
 });
-
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// ログインボタン処理
+// シリーズ詳細画面描写
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// htmlのlogin-form、messageを取得する
-const loginForm = document.getElementById('login-form');
-const loginMessage = document.getElementById('login-message');
-//ログインフォームのsubmit(ログイン)ボタンが押されたとき発動
-loginForm.addEventListener('submit', async (e) => {
+function renderSeriesDetailView() {
+    const series = seriesList.find((s) => s.id === currentSeriesId);
+    if (!series) { //シリーズテーブル内に現在選択したidが存在しない場合は一覧画面に戻る
+        showSeriesListView();
+        return;
+    };
+    document.getElementById('detail-series-name').textContent =series.name
+    document.getElementById('detail-series-memo').textContent =series.memo
+    // document.getElementById('')
+    // ここに本の登録があれば挿入
+
+};
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// シリーズ詳細→シリーズ一覧画面へ戻る
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// シリーズ一覧画面表示
+function showSeriesListView() {
+    currentSeriesId = null;
+    loadSeries();//シリーズ一覧画面を描写
+    seriesListView.hidden = false;
+    seriesDetailView.hidden = true;
+};
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// シリーズ詳細編集ボタン　※ダイアログ開くボタン共通で実行
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// シリーズ編集モーダル-更新ボタン
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// htmlのseries-form、series-messageを取得する
+const editSeriesForm = document.getElementById('edit-series-form');
+const editSeriesMessage = document.getElementById('edit-series-message');
+// submitイベント→シリーズ更新ボタンが押されたときに発動
+editSeriesForm.addEventListener('submit', async (e) => {
     e.preventDefault(); //ページの再読み込みを止める
-    // フォームから入力されたメールアドレスとパスワードを取得する
-    const email = document.getElementById('email').value;
-    const password = document.getElementById('password').value;
-    // ログインを試みる awaitは非同期処理の完了を待つためのキーワード
-    // data=ログイン成功時にセッション情報やユーザー情報が入る
-    // error＝ログイン失敗時にエラー情報が入る
-    const { data, error } = await sb.auth.signInWithPassword({ email, password});
-    // 結果表示　errorがあればログイン失敗、なければ成功
+    // フォームから入力されたシリーズ名、メモを取得する。
+    const id = document.getElementById('edit-series-id').value;//モーダル展開前に代入済みのid値取得
+    const name = document.getElementById('edit-series-name').value.trim();
+    const memo =document.getElementById('edit-series-memo').value.trim();
+    // .eqはwhereのこと。該当idのレコードにupdate実施
+    const { error } = await sb.from('series').update({ name: name, memo}).eq('id',id);
+    // 結果表示　errorがあれば更新失敗、なければ成功
     if (error) {
-        console.error(error);
-        showError(loginMessage,'ログインに失敗しました',error)
-        document.getElementById('password').value = ''; //パスワード欄を空にする
-        showToast('⚠️ エラー：ログインに失敗しました', 'warning');
+        if (error.code === '23505') { // 23505は一意制約違反のエラーコード
+            console.error(error);
+            showError(editSeriesMessage, 'このシリーズはすでに登録されています', error);
+            showToast('⚠️ エラー：このシリーズはすでに登録されています', 'warning');
+        }
+        else { 
+            console.error(error);
+            showError(editSeriesMessage, 'シリーズの更新に失敗しました', error);
+            showToast('⚠️ エラー：シリーズの更新に失敗しました', 'warning');
+        }
+    } else {
+        editSeriesForm.reset(); //フォームの入力内容をリセットする
+        editSeriesMessage.textContent=''//フォームのメッセージ欄を空欄に
+        editSeriesForm.querySelector('.close-btn').click();//閉じるボタンクリック
+        loadSeries();//シリーズデータ再取得
+        showToast('✅ 正常：シリーズの更新に成功しました');
     }
-    else {
-        loginMessage.textContent = 'ログインに成功しました';
-        loginForm.reset(); //フォームの入力内容をリセットする
-        showToast('✅ 正常：ログインに成功しました');
-    }
+    });
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// シリーズ削除ボタン　（シリーズ詳細画面
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+document.getElementById('delete-series-btn').addEventListener('click', async () => {
+    const series = seriesList.find((s) => s.id === currentSeriesId);
+    if (!series) return;
+    // 確認 → キャンセルなら return
+    if (!confirm(`「${series.name}」を削除しますか？\n（このシリーズの本は残ります。\nシリーズとの関係だけが外れます）`)) return;
+        const {error}=await sb.from('series').delete().eq('id', currentSeriesId);//削除
+        if (error) {
+            console.error(error);
+            showToast('⚠️ エラー：シリーズの削除に失敗しました', 'warning');//削除失敗
+            return;
+        } else {
+            showToast('✅ シリーズを削除しました');//削除成功
+            loadSeries();
+        }
 });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
-
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// ログアウトボタン処理
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// htmlのlogout-buttonを取得する
-const logoutButton = document.getElementById('logout-button');
-// ログアウトボタンクリックでログアウト実施
-logoutButton.addEventListener('click', async () => {
-    await sb.auth.signOut();
-});
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-
-
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// シリーズ登録ボタン処理
+// シリーズ登録ボタン
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // htmlのseries-form、series-messageを取得する
 const addSeriesForm = document.getElementById('add-series-form');
@@ -334,18 +651,36 @@ addSeriesForm.addEventListener('submit', async (e) => {
     }
     else {
         loadSeries();//シリーズデータ再取得
-        addSeriesMessage.textContent = 'シリーズの登録に成功しました';
-        showToast('✅ 正常：シリーズの登録に成功しました');
+        addSeriesMessage.textContent = '';//エラーメッセージを空欄に
         addSeriesForm.reset(); //フォームの入力内容をリセットする
-        addSeriesMessage.textContent=''
-        addSeriesForm.querySelector('.close-btn').click();
+        addSeriesForm.querySelector('.close-btn').click();//モーダルを閉じるボタン
+        showToast('✅ 正常：シリーズの登録に成功しました');
     }
     });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
 
+
+
+
+
+
+
+
+
+
+
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// 
+//                                  　タグ関連
+// 
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// タグ登録ボタン処理
+// タグ登録モーダル-登録ボタン
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // htmlのtags-form、tags-messageを取得する
 const addTagsForm = document.getElementById('add-tags-form');
@@ -370,17 +705,10 @@ addTagsForm.addEventListener('submit', async (e) => {
         }
     }
     else {
-        addTagsMessage.textContent = 'タグの登録に成功しました';
-        showToast('✅ 正常：タグの登録に成功しました');
         addTagsForm.reset(); //フォームの入力内容をリセットする
-        addTagsMessage.textContent =null
-        addTagsForm.querySelector('.close-btn').click();
+        addTagsMessage.textContent =''//メッセージ欄を空欄にする
+        addTagsForm.querySelector('.close-btn').click();//閉じるボタンクリック
+        showToast('✅ 正常：タグの登録に成功しました');
     }
     });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-
-
-
-
-
-// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
