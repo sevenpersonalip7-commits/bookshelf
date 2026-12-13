@@ -712,3 +712,30 @@ addTagsForm.addEventListener('submit', async (e) => {
     }
     });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+
+
+
+
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 版の表示と、最新に更新するボタン（スマホで最新版を確認するため）
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+const APP_VERSION = '2026-12-14-1';   // push するたびに、ここを書き換える
+document.getElementById('app-version').textContent = `版：${APP_VERSION}`;
+
+async function refreshApp() {
+    const refreshBtn = document.getElementById('refresh-btn');
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = '更新中…';
+    try {
+        // 自分のファイルを、キャッシュを使わずに取り直す（取り直した内容が、キャッシュに入る）
+        const urls = ['./', 'index.html', 'style.css', 'app.js'];
+        await Promise.all(urls.map((u) => fetch(u, { cache: 'reload' })));
+    } catch (err) {
+        console.error(err);   // 失敗しても、再読み込みはする
+    }
+    location.reload();
+}
+
+document.getElementById('refresh-btn').addEventListener('click', refreshApp);
