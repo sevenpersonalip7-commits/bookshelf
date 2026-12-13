@@ -231,19 +231,24 @@ display: flex;
   overscroll-behavior: contain; /* ダイアログ端のスクロールが背景へ抜けるのを防ぐ */
   border-radius: 0 16px 16px 0; /*右側の角だけ少し丸める（角張らせるなら 0）*/
 }
-/* ログアウトボタン */
-#refresh-btn {
-margin-top: auto;
-  margin-bottom: 0;
+
+/* 下部エリア全体を一番下に押しやる */
+#hamburger-menu-modal .menu-bottom-area {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 不要になった #refresh-btn の margin-top: auto は外してOK */
+.app-footer {
+  margin-top: 0;
+  text-align: center;
 }
 
 #logout-button {
-margin-top: auto;
+  margin-top: 0;
   margin-bottom: 0;
-}
-.app-footer {
-  margin-top: 24px;
-  text-align: center;
 }
 
 
