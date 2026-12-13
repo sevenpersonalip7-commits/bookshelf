@@ -268,7 +268,7 @@ display: flex;
   right: auto;                  /* dialog[open] の right: 0 を打ち消す */
   margin: 0;  
   margin: 0 auto;               /* 標準の margin: auto による中央寄せを解除 */
-  width: 45vw; 
+  width: 60vw; 
   min-width: 220px;             /* 小さすぎるスマホで狭くなりすぎない下限 */
   max-width: 320px;             /* iPad や PC で広くなりすぎない上限 */
   height: 100dvh;               /* 画面の上から下までいっぱい */
