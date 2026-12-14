@@ -4,7 +4,7 @@
         <!-- 文字設定 -->
         <meta charset="UTF-8">
         <!-- スマートフォンに合わせる形式 -->
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <title>本棚</title>
         <!-- アイコン表示 -->
         <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -83,6 +83,30 @@
             </div>
 
 
+            <div id="books-view" hidden>
+                <h2>本の登録</h2>
+                <div id="book-mode" class="book-mode">
+                    <button type="button" data-mode="camera">カメラ</button>
+                    <button type="button" data-mode="isbn">ISBN入力</button>
+                </div>
+                <div id="camera-area">
+                    <div class="scan-frame">
+                        <video id="scan-video" playsinline muted></video>
+                        <div class="scan-guide"></div>
+                    </div>
+                    <p id="scan-status"></p>
+                </div>
+                <!-- ここへ、モーダルの中身（検索フォーム、プレビュー、登録フォーム）を移動 -->
+            </div>
+            <div id="entries-view" hidden>
+                <h2>本棚</h2>
+            </div>
+            <!-- 画面下部ボタン -->
+            <nav id="tab-bar">
+                <button type="button" data-view="series" class="active">シリーズ</button>
+                <button type="button" data-view="books">本</button>
+                <button type="button" data-view="entries">本棚</button>
+            </nav>
         </section>
         
         <!-- ------------------------------------------ -->
@@ -108,6 +132,17 @@
                     <p id="preview-release-date"></p>
                 </div>
             </div>
+            <!-- 書誌登録 -->
+            <form id="book-register-form" hidden>
+            <label for="book-category">分類</label>
+            <select id="book-category">
+                <option value="小説">小説</option>
+                <option value="漫画">漫画</option>
+                <option value="その他">その他</option>
+            </select>
+            <div class="error-message" id="register-book-message"></div>
+            <button type="submit" class="submit-btn">所持として登録</button>
+            </form>
 
         <div class="modal-actions">
         <button type="button" class="close-btn">×</button>
@@ -197,6 +232,8 @@
         <!-- Supabase-jsをインターネットから読込。先に読み込まないとapp.js上で使用できない -->
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <!-- JavaScriptファイル接続 -->
+        <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+        <script src="camera.js"></script>
         <script src="app.js"></script>
     </body>
 </html>

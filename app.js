@@ -1,6 +1,9 @@
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // supabase接続
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// const { version } = require("react");
+
 // constは再代入できない変数を定義するためのキーワードです。
 const SUPABASE_URL='https://ojscuymcpevxksbyknpr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_h6q3zbNKQAzKSBn5_Uj-Wg_QvYso6ZU';
@@ -96,20 +99,27 @@ const isbnSearchForm = document.getElementById('isbn-search-form');
 const addBookMessage = document.getElementById('add-book-message');
 const bookPreview = document.getElementById('book-preview');
 let bookDraft = null;   // 検索で取れた本の情報（F-5 の登録で使う）
+const bookRegisterForm = document.getElementById('book-register-form');
 
+// プレビューと登録欄を片付ける
+function clearBookPreview() {
+    bookDraft = null;
+    bookPreview.hidden = true;
+    bookRegisterForm.hidden = true;
+}
+//書誌追加モーダル閉じたとき、プレビューと登録欄を片付ける
+document.getElementById('add-book-modal').addEventListener('close', clearBookPreview);
+//検索ボタン押したとき
 isbnSearchForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    bookPreview.hidden = true;
-    bookDraft = null;
+    clearBookPreview();//
     addBookMessage.textContent = '';
-
     // 1. ISBNを確かめる
     const { isbn, error } = validateIsbn(document.getElementById('isbn-input').value);
     if (error) {
         showError(addBookMessage,error);
         return;
     }
-
     // 2. 検索する
     try {
         const book = await fetchBookFromOpenBD(isbn);
@@ -127,16 +137,19 @@ isbnSearchForm.addEventListener('submit', async (e) => {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// 書誌情報反映
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // 「NO IMAGE」の表示を作る（表紙が無いとき、読み込めないときに使う。シリーズ一覧でも使い回せる）
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 function createNoImage() {
     const el = document.createElement('span');
     el.className = 'no-image';
     el.textContent = 'NO IMAGE';
     return el;
 }
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝　
 
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 検索結果表示（書誌情報反映）
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 function renderBookPreview(book) {
     // 文字の部分（値が無いときは、行ごと空にする）
     document.getElementById('preview-title').textContent = book.title ?? '';
@@ -145,7 +158,6 @@ function renderBookPreview(book) {
     // 発売日は、年月までの精度なので、年月だけ表示する（2024-04-01 → 2024-04）
     document.getElementById('preview-release-date').textContent =
         book.releaseDate ? `発売日：${book.releaseDate.slice(0, 7)}` : '';
-
     // 表紙
     const coverEl = document.getElementById('preview-cover');
     coverEl.replaceChildren();
@@ -161,11 +173,129 @@ function renderBookPreview(book) {
     } else {
         coverEl.appendChild(createNoImage());
     }
-
+    document.getElementById('register-book-message').textContent='';
     bookPreview.hidden = false;   // プレビューを表示する
+    bookRegisterForm.hidden = false;//書誌登録フォームを表示
 }
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 書誌登録フォーム　登録（books,entires1件ずつ追加）
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+bookRegisterForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!bookDraft) return;
+
+    const draft = bookDraft;
+    const message = document.getElementById('register-book-message');
+    const button = e.submitter;   // 押されたボタン
+    message.textContent = '';
+    button.disabled = true;       // 二度押し防止
+    try {
+        // 1. books に登録して、できた行の id を受け取る
+        const { data: book, error: bookError } = await sb.from('books').insert({
+            isbn: draft.isbn,
+            // 宿題A：残りの列（左がDBの列名、右がJSの値）
+            title: draft.title,
+            author: draft.author,
+            publisher: draft.publisher,
+            release_date: draft.releaseDate,
+            cover_url: draft.coverUrl,
+            category: document.getElementById('book-category').value,// 画面の選択を読む
+            source: draft.source
+        }).select('id').single();
+        //エラー時処理
+        if (bookError) {
+            console.error(bookError);
+            // 宿題B：23505 なら「この本は登録済みです」、
+            //        それ以外は「本の登録に失敗しました」を message に出す
+            if (bookError.code === '23505') {
+                showError(message,'この本は登録済みです',bookError);
+            } else {
+                showError(message, '本の登録に失敗しました',bookError);
+            }
+            return;
+        }
+        // 2. entries に登録する
+        const { error: entryError } = await sb.from('entries').insert({
+            // 宿題C：どの本か、所持の状態、購入日
+            book_id: book.id,
+            acquisition: '所持',
+            purchase_date:todayInJapan()
+        });
+        //エラー時処理
+        if (entryError) {
+            console.error(entryError);
+            // 本だけが残らないように、1 で作った行を消す
+            const { error: undoError } = await sb.from('books').delete().eq('id', book.id);
+            if (undoError) console.error(undoError);
+            showError(message, '登録に失敗しました', entryError);
+            return;
+        }
+        // 成功：続けて次の本を登録できるように、モーダルは開いたままにする
+        clearBookPreview();
+        isbnSearchForm.reset();
+        showToast('✅ 本を登録しました');
+    } finally {
+        button.disabled = false;  // 途中で return しても、必ず実行される
+    }
+});
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 本画面カメラなど
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+const bookModeBar = document.getElementById('book-mode');
+const cameraArea = document.getElementById('camera-area');
+const scanStatus = document.getElementById('scan-status');
+
+function setBookMode(mode) {
+    clearBookPreview();
+    addBookMessage.textContent = '';
+    isbnSearchForm.hidden = mode !== 'isbn';
+    cameraArea.hidden = mode !== 'camera';
+    bookModeBar.querySelectorAll('button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+
+    if (mode !== 'camera') {
+        stopCamera();
+        return;
+    }
+    scanStatus.textContent = 'バーコードの上の段を、白い枠に入れてください';
+    startCamera(onIsbnRead).catch((err) => {
+        console.error(err);
+        showError(scanStatus, 'カメラを起動できません。ISBN入力を使ってください', err);
+    });
+}
+
+function onIsbnRead(isbn) {
+    scanStatus.textContent = '読み取りました。もう一度読むには「カメラ」を押してください';
+    // 宿題A：isbn を入力欄（isbn-input）に入れる
+    document.getElementById('isbn-input').value=isbn;
+    // 宿題B：isbnSearchForm.requestSubmit() で、検索ボタンを押したのと同じ動きにする
+    isbnSearchForm.requestSubmit();
+}
+
+// 宿題C：bookModeBar のクリックで、押されたボタンの data-mode を setBookMode に渡す
+//        （下のタブの切り替えと同じ形です）
+bookModeBar.addEventListener('click', (e) => {
+    const button = e.target.closest('button');
+    if (!button) return; //余白などを押したときは何もしない
+    //ボタンのdata-modeを読む
+    const name =button.dataset.mode;
+    //画面を切り替え
+    setBookMode(name);
+});
+
+
+// アプリが裏に回ったらカメラを止める
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopCamera();
+});
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
 
 
 
@@ -176,6 +306,12 @@ function renderBookPreview(book) {
 // ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
 // 共通関数
 // ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 日本時間の今日を 'YYYY-MM-DD' で返す
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+function todayInJapan() {
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+}
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // エラーメッセージと詳細を指定パーツに出力する
@@ -279,6 +415,7 @@ sb.auth.onAuthStateChange((event, session) => {
         // ログアウト時データ削除
         seriesList = [];//シリーズデータ
         renderSeriesList();//シリーズデータ描写（描写済み画面の破棄）
+        stopCamera();//カメラの停止
         // ログイン画面表示
         loginSection.hidden = false;
         hamburgerMenu.hidden = true;
@@ -300,6 +437,8 @@ sb.auth.onAuthStateChange((event, session) => {
 // ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
 // ボタンクリック処理
 // ～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～～
+
+
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // ログインボタン
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -401,14 +540,9 @@ document.querySelectorAll('dialog').forEach((dialog) => {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 document.querySelectorAll('dialog').forEach((dialog) => {
     dialog.addEventListener('close', () => {
-    dialog.querySelectorAll('form').forEach((form) => {
-    if (form) { form.reset(); }
-    dialog.querySelectorAll('.error-message').forEach((textContent) =>{
-    textContent=''
+        dialog.querySelectorAll('form').forEach((form) => form.reset());
+        dialog.querySelectorAll('.error-message').forEach((el) => { el.textContent = ''; });
     });
-        });
-    });
-
 });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
@@ -549,15 +683,63 @@ function renderSeriesDetailView() {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// シリーズ詳細→シリーズ一覧画面へ戻る
+// 入力に応じた画面切り替え
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// シリーズ一覧画面表示
-function showSeriesListView() {
-    currentSeriesId = null;
-    loadSeries();//シリーズ一覧画面を描写
-    seriesListView.hidden = false;
-    seriesDetailView.hidden = true;
+const views = {
+    series:  { el: seriesListView, title: 'シリーズ一覧' },
+    books:   { el: document.getElementById('books-view'), title: '本' },
+    entries: { el: document.getElementById('entries-view'), title: '本棚' }
 };
+const tabBar = document.getElementById('tab-bar');
+
+function showView(name) {
+    currentSeriesId = null;
+    seriesDetailView.hidden = true;
+    // 宿題A：3つの画面のうち、name のものだけ表示する
+    views.books.el.hidden = name !== 'books';
+    views.series.el.hidden = name !== 'series';
+    views.entries.el.hidden = name !== 'entries';
+    // 宿題B：タイトルを差し替える
+    headerTitle.textContent=views[name].title
+    tabBar.querySelectorAll('button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.view === name);
+    });
+    isbnSearchForm.reset();
+    if (name === 'books') {
+        setBookMode('camera');
+    } else {
+        stopCamera();
+        clearBookPreview();
+    };
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// シリーズ一覧画面の表示
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+function showSeriesListView() {
+    showView('series');
+    loadSeries();
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// タブバーボタンクリック
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+tabBar.addEventListener('click', (e) => {
+    // 宿題C：押されたボタンを closest で探して、showView を呼ぶ
+    //        series のときは showSeriesListView を呼ぶ
+    const button = e.target.closest('button');
+    if (!button) return; //余白などを押したときは何もしない
+    //ボタンのdata-viewを読む
+    const name =button.dataset.view;
+    //画面を切り替え
+    if (name === ('series') ) {
+        showSeriesListView();//一覧の再取得
+    } else {
+        showView(name);
+    }
+});
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
@@ -721,21 +903,23 @@ addTagsForm.addEventListener('submit', async (e) => {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // 版の表示と、最新に更新するボタン（スマホで最新版を確認するため）
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-const APP_VERSION = '2026-12-14-1';   // push するたびに、ここを書き換える
-document.getElementById('app-version').textContent = `版：${APP_VERSION}`;
-
+const APP_VERSION = '2026-12-14';   // push するたびに、ここを書き換える
+const now =new Date()
+document.getElementById('app-version').textContent = `確認日時：${now.toLocaleString('ja-JP')} `;
+// ,ver.${APP_VERSION}
 async function refreshApp() {
     const refreshBtn = document.getElementById('refresh-btn');
     refreshBtn.disabled = true;
     refreshBtn.textContent = '更新中…';
     try {
         // 自分のファイルを、キャッシュを使わずに取り直す（取り直した内容が、キャッシュに入る）
-        const urls = ['./', 'index.html', 'style.css', 'app.js'];
+        const urls = ['./', 'index.html', 'style.css', 'app.js', 'camera.js'];
         await Promise.all(urls.map((u) => fetch(u, { cache: 'reload' })));
     } catch (err) {
         console.error(err);   // 失敗しても、再読み込みはする
     }
     location.reload();
 }
-
+//更新を確認ボタン
 document.getElementById('refresh-btn').addEventListener('click', refreshApp);
+

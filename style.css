@@ -218,7 +218,7 @@ display: flex;
   right: auto;                  /* dialog[open] の right: 0 を打ち消す */
   margin: 0;  
   margin: 0 auto;               /* 標準の margin: auto による中央寄せを解除 */
-  width: 45vw; 
+  width: 55vw; 
   min-width: 220px;             /* 小さすぎるスマホで狭くなりすぎない下限 */
   max-width: 320px;             /* iPad や PC で広くなりすぎない上限 */
   height: 100dvh;               /* 画面の上から下までいっぱい */
@@ -385,3 +385,43 @@ dialog::backdrop {
   align-items: center;
   text-align: center;
 } */
+
+
+
+
+
+/* -------------------------------------- */
+/* 下部の画面切り替えボタン */
+/* -------------------------------------- */
+#app-section { padding-bottom: 90px; }   /* 最後の行がボタンに隠れないように */
+
+#tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  background: var(--white);
+  border-top: 1px solid #ddd;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#tab-bar button {
+  flex: 1;
+  margin: 0;
+  box-shadow: none;
+  color: var(--gray);
+}
+#tab-bar button.active {
+  color: #1f3a5f;          /* 紺 */
+  font-weight: 700;
+}
+
+/* 本画面 */
+.book-mode { display: flex; gap: 8px; }
+.book-mode button.active { background: #1f3a5f; color: #fff; }
+.scan-frame { position: relative; overflow: hidden; border-radius: 12px; background: #000; }
+#scan-video { display: block; width: 100%; max-height: 16rem; object-fit: cover; }
+.scan-guide {
+  position: absolute; left: 15%; right: 15%; top: 30%; bottom: 30%;
+  border: 2px solid #fff; border-radius: 8px; pointer-events: none;
+}
