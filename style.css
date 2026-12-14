@@ -35,6 +35,56 @@ body {
   font-size: 16px;
   line-height: 1.6;
 }
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: #222222; /* 全体の基本文字色（真っ黒より少しやわらかい黒） */
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  -webkit-text-size-adjust: 100%; /* iOSで文字サイズが勝手に変わるのを防ぐ */
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font-family: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  padding: 0;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font-family: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+
+
 
 
 
@@ -218,7 +268,7 @@ display: flex;
   right: auto;                  /* dialog[open] の right: 0 を打ち消す */
   margin: 0;  
   margin: 0 auto;               /* 標準の margin: auto による中央寄せを解除 */
-  width: 55vw; 
+  width: 60vw; 
   min-width: 220px;             /* 小さすぎるスマホで狭くなりすぎない下限 */
   max-width: 320px;             /* iPad や PC で広くなりすぎない上限 */
   height: 100dvh;               /* 画面の上から下までいっぱい */
