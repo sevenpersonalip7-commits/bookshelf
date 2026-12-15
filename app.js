@@ -94,6 +94,32 @@ async function fetchBookFromNDL(isbn) {
     };
 }
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// Google Books API で検索（openBD・NDL に無かったときの予備）
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+async function fetchBookFromGoogleBooks(isbn) {
+    const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+    if (!res.ok) throw new Error(`GoogleBooks: ${res.status}`);
+    const json = await res.json();
+    const info = json.items?.[0]?.volumeInfo;
+    if (!info) return null;
+
+    // Google Books の表紙 URL は http のことがあるので https に寄せ、高画質化パラメータを調整
+    const rawThumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
+    const coverUrl = rawThumb
+        ? rawThumb.replace(/^http:\/\//, 'https://').replace('&edge=curl', '')
+        : null;
+
+    return {
+        isbn,
+        title: info.title ?? null,
+        author: Array.isArray(info.authors) ? info.authors.join(' / ') : (info.authors ?? null),
+        publisher: info.publisher ?? null,
+        releaseDate: parseLooseDate(info.publishedDate),
+        coverUrl,
+        source: 'googlebooks'
+    };
+}
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // '2025.8' や '2025-08' のような、ゆれのある日付を YYYY-MM-DD にする
@@ -234,11 +260,11 @@ isbnSearchForm.addEventListener('submit', async (e) => {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 const isProvisional = (title) => /[（(]仮[）)]/.test(title ?? '');
 
+
 async function fetchBook(isbn) {
     const book = await fetchBookFromOpenBD(isbn);
-    if (book && !isProvisional(book.title)) return book;   // これで十分
+    if (book && !isProvisional(book.title)) return book;
 
-    // ここから予備。失敗しても、openBD の結果は捨てない
     let ndl = null;
     let ndlError = null;
     try {
@@ -248,27 +274,39 @@ async function fetchBook(isbn) {
         ndlError = err;
     }
 
-    if (!ndl) {
-        // openBD に無く、NDL が通信に失敗したときだけ、通信の失敗として投げる
-        if (!book && ndlError) throw ndlError;
-        return book;   // openBD の結果（無ければ null）
-    };
-    if (!book) return ndl;
-    // 宿題B：openBD と NDL を混ぜる。
-    //   タイトルは NDL を使う。それ以外（著者・出版社・発売日・表紙）は、
-    //   openBD の値を優先し、空のときだけ NDL の値を使う。
-    //   ヒント：スプレッド構文 { ...book, title: ... } と、?? を使う
-    return { 
-        ...book,
-        title: ndl.title,
-        author: book.author || ndl.author,
-        publisher:book.publisher || ndl.publisher,
-        releaseDate:book.releaseDate || ndl.releaseDate,
-        coverUrl:book.coverUrl || ndl.coverUrl,
-        source: 'openbd+ndl' 
-    };
+    let gb = null;
+    let gbError = null;
+    if (!book && !ndl) {
+        try {
+            gb = await fetchBookFromGoogleBooks(isbn);
+        } catch (err) {
+            console.error(err);
+            gbError = err;
+        }
+    }
+
+    if (book) {
+        if (!ndl) return book;
+        return {
+            ...book,
+            title: ndl.title || book.title,
+            author: book.author || ndl.author,
+            publisher: book.publisher || ndl.publisher,
+            releaseDate: book.releaseDate || ndl.releaseDate,
+            coverUrl: book.coverUrl || ndl.coverUrl,
+            source: 'openbd+ndl'
+        };
+    }
+
+    if (ndl) return ndl;
+    if (gb) return gb;
+
+    if (ndlError && gbError) throw ndlError;
+    return null;
 }
-// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+
+
 
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
