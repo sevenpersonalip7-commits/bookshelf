@@ -11,6 +11,8 @@
         <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
         <!-- cssファイル接続 -->
         <link rel="stylesheet" href="style.css">
+        <!-- 画像取得に際した処理 -->
+        <meta name="referrer" content="no-referrer">
     </head>
     <body>
         <!-- アプリヘッダー -->
@@ -117,11 +119,11 @@
             <!-- 書誌登録 -->
             <form id="book-register-form" hidden>
             <label for="book-category">分類</label>
-            <select id="book-category">
-                <option value="小説">小説</option>
-                <option value="漫画">漫画</option>
-                <option value="その他">その他</option>
-            </select>
+            <div class="category-picker" role="radiogroup" aria-label="分類">
+                <label><input type="radio" name="book-category" value="小説" checked><span>小説</span></label>
+                <label><input type="radio" name="book-category" value="漫画"><span>漫画</span></label>
+                <label><input type="radio" name="book-category" value="その他"><span>その他</span></label>
+            </div>
             <div class="error-message" id="register-book-message"></div>
             <button type="submit" class="submit-btn">所持として登録</button>
             </form>

@@ -429,12 +429,36 @@ dialog::backdrop {
   }
 }
 
+
+
 /* 画像真ん中に置く場合 */
 /* .book-preview {
   flex-direction: column;
   align-items: center;
   text-align: center;
 } */
+
+
+.category-picker { display: flex; gap: 8px; margin: 8px 0; }
+.category-picker label { flex: 1; }
+.category-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }  /* 丸い印は隠す */
+.category-picker span {
+  display: block;
+  text-align: center;
+  padding: 10px 0;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  color: var(--gray);
+}
+.category-picker input:checked + span {
+  background: #1f3a5f;      /* 紺 */
+  border-color: #1f3a5f;
+  color: #fff;
+  font-weight: 700;
+}
+
+
+
 
 
 

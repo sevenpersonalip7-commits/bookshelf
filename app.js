@@ -49,7 +49,7 @@ function validateIsbn(input) {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// isbnで検索
+// isbnで検索 openBD
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 async function fetchBookFromOpenBD(isbn) {
     const res = await fetch(`https://api.openbd.jp/v1/get?isbn=${isbn}`);
@@ -72,6 +72,40 @@ async function fetchBookFromOpenBD(isbn) {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 国会図書館（NDLサーチ）で検索。openBD に無い・仮タイトルのときの予備
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+async function fetchBookFromNDL(isbn) {
+    const res = await fetch(`https://ndlsearch.ndl.go.jp/api/opensearch?isbn=${isbn}`);
+    if (!res.ok) throw new Error(`NDL: ${res.status}`);   // 429 は回数制限
+    const xml = new DOMParser().parseFromString(await res.text(), 'text/xml');
+    const item = xml.getElementsByTagName('item')[0];
+    if (!item) return null;
+
+    // タグ名で探して、中の文字を返す（無ければ null）
+    const pick = (tag) => item.getElementsByTagName(tag)[0]?.textContent.trim() || null;
+    return {
+        isbn,
+        title: pick('dc:title'),
+        author: pick('dc:creator'),
+        publisher: pick('dc:publisher'),
+        releaseDate: parseLooseDate(pick('dc:date') ?? pick('dcterms:issued')),
+        coverUrl: null,    // NDL は表紙を返さない
+        source: 'ndl'
+    };
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// '2025.8' や '2025-08' のような、ゆれのある日付を YYYY-MM-DD にする
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+function parseLooseDate(str) {
+    const m = str?.match(/^(\d{4})(?:\D+(\d{1,2}))?(?:\D+(\d{1,2}))?/);
+    if (!m) return null;
+    return `${m[1]}-${(m[2] ?? '1').padStart(2, '0')}-${(m[3] ?? '1').padStart(2, '0')}`;
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // pubdateの文字をdate型に入る形にする
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 function parsePubdate(str) {
@@ -89,6 +123,61 @@ function parsePubdate(str) {
         return `${str}-01-01`;
     }
     return null;
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 表紙の予備
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// ISBN-13 → ISBN-10（Amazon の画像 URL に使う。979 始まりには ISBN-10 が無い）
+function isbn13to10(isbn13) {
+    if (!isbn13.startsWith('978')) return null;
+    const core = isbn13.slice(3, 12);
+    let sum = 0;
+    for (let i = 0; i < 9; i++) sum += (10 - i) * Number(core[i]);
+    const check = (11 - (sum % 11)) % 11;
+    return core + (check === 10 ? 'X' : String(check));
+}
+
+// 表紙の候補（優先順位の高い順）
+function coverCandidates(isbn13) {
+    const urls = [`https://img.hanmoto.com/bd/img/${isbn13}.jpg`];
+    const isbn10 = isbn13to10(isbn13);
+    if (isbn10) {
+        urls.push(`https://images-na.ssl-images-amazon.com/images/P/${isbn10}.09.LZZZZZZZ.jpg`);
+    }
+    urls.push(`https://covers.openlibrary.org/b/isbn/${isbn13}-L.jpg?default=false`);
+    return urls;
+}
+
+// その URL が、本物の画像として読み込めるか（true / false）
+function probeImage(url, timeoutMs = 4000) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        const timer = setTimeout(() => finish(false), timeoutMs);   // 待ちすぎ防止
+        function finish(ok) {
+            clearTimeout(timer);
+            img.onload = img.onerror = null;
+            resolve(ok);
+        }
+        img.onload = () => finish(img.naturalWidth > 10 && img.naturalHeight > 10);  // 1px の空画像ははじく
+        img.onerror = () => finish(false);
+        img.referrerPolicy = 'no-referrer';   // 「どのページから来たか」を送らない
+        img.src = url;
+    });
+}
+
+// 表紙の URL を探す。見つからなければ null
+async function findCoverUrl(isbn) {
+    const urls = coverCandidates(isbn);
+    // 宿題A：urls の全部を同時に probeImage する。結果は true / false の配列
+    //        const results = await Promise.all( ... );
+    const results = await Promise.all(urls.map(probeImage));
+    // 宿題B：results の中で、最初に true になった位置を探し、
+    //        その位置の urls を返す。1つも無ければ null
+    const index = results.findIndex(Boolean);
+    return index === -1 ? null : urls[index];   // 番号ではなく、その位置の URL を返す
 }
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
@@ -122,11 +211,12 @@ isbnSearchForm.addEventListener('submit', async (e) => {
     }
     // 2. 検索する
     try {
-        const book = await fetchBookFromOpenBD(isbn);
+        const book = await fetchBook(isbn);   // fetchBookFromOpenBD から変更
         if (book === null){ 
             showError(addBookMessage,'このISBNは、見つかりませんでした')
             return;
         };
+        if (!book.coverUrl) book.coverUrl = await findCoverUrl(isbn);
         bookDraft = book;
         renderBookPreview(book);//書誌情報を表示する
     } catch (err) {
@@ -135,6 +225,48 @@ isbnSearchForm.addEventListener('submit', async (e) => {
     }
 });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 「（仮）」「(仮)」が付いたタイトルか
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+const isProvisional = (title) => /[（(]仮[）)]/.test(title ?? '');
+
+async function fetchBook(isbn) {
+    const book = await fetchBookFromOpenBD(isbn);
+    if (book && !isProvisional(book.title)) return book;   // これで十分
+
+    // ここから予備。失敗しても、openBD の結果は捨てない
+    let ndl = null;
+    let ndlError = null;
+    try {
+        ndl = await fetchBookFromNDL(isbn);
+    } catch (err) {
+        console.error(err);
+        ndlError = err;
+    }
+
+    if (!ndl) {
+        // openBD に無く、NDL が通信に失敗したときだけ、通信の失敗として投げる
+        if (!book && ndlError) throw ndlError;
+        return book;   // openBD の結果（無ければ null）
+    };
+    if (!book) return ndl;
+    // 宿題B：openBD と NDL を混ぜる。
+    //   タイトルは NDL を使う。それ以外（著者・出版社・発売日・表紙）は、
+    //   openBD の値を優先し、空のときだけ NDL の値を使う。
+    //   ヒント：スプレッド構文 { ...book, title: ... } と、?? を使う
+    return { 
+        ...book,
+        title: ndl.title,
+        author: book.author || ndl.author,
+        publisher:book.publisher || ndl.publisher,
+        releaseDate:book.releaseDate || ndl.releaseDate,
+        coverUrl:book.coverUrl || ndl.coverUrl,
+        source: 'openbd+ndl' 
+    };
+}
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // 「NO IMAGE」の表示を作る（表紙が無いとき、読み込めないときに使う。シリーズ一覧でも使い回せる）
@@ -201,7 +333,7 @@ bookRegisterForm.addEventListener('submit', async (e) => {
             publisher: draft.publisher,
             release_date: draft.releaseDate,
             cover_url: draft.coverUrl,
-            category: document.getElementById('book-category').value,// 画面の選択を読む
+            category: bookRegisterForm.querySelector('input[name="book-category"]:checked').value,// 画面の選択を読む
             source: draft.source
         }).select('id').single();
         //エラー時処理
