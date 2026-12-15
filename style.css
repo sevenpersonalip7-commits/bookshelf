@@ -510,6 +510,30 @@ dialog::backdrop {
   padding: 0;
   margin: 12px 0;
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); /* 96px → 112px〜120px に調整 */
+  gap: 12px;
+  align-items: start;
+}
+
+/* 一覧内の書影サイズ：枠（.book-item / .entry-item の padding）の内側いっぱいに広げる */
+.book-item .book-cover,
+.entry-item .book-cover {
+  width: 100%;
+  max-width: 160px; /* 大きくなりすぎ防止の上限（不要なら外してもOK） */
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+}
+
+
+
+
+.books-list,
+.entries-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 12px;
   align-items: start;
