@@ -180,7 +180,7 @@ function coverCandidates(isbn13) {
 }
 
 // その URL が、本物の画像として読み込めるか（true / false）
-function probeImage(url, timeoutMs = 7000) {
+function probeImage(url, timeoutMs = 2000) {
     return new Promise((resolve) => {
         const img = new Image();
         const timer = setTimeout(() => finish(false), timeoutMs);   // 待ちすぎ防止
