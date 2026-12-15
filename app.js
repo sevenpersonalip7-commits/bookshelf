@@ -142,7 +142,9 @@ function isbn13to10(isbn13) {
 
 // 表紙の候補（優先順位の高い順）
 function coverCandidates(isbn13) {
-    const urls = [`https://img.hanmoto.com/bd/img/${isbn13}.jpg`];
+    const urls = [`https://img.hanmoto.com/bd/img/${isbn13}.jpg`,
+        `https://ndlsearch.ndl.go.jp/thumbnail/${isbn13}.jpg`, // ← 追加（国立国会図書館）
+    ];
     const isbn10 = isbn13to10(isbn13);
     if (isbn10) {
         urls.push(`https://images-na.ssl-images-amazon.com/images/P/${isbn10}.09.LZZZZZZZ.jpg`);
@@ -152,7 +154,7 @@ function coverCandidates(isbn13) {
 }
 
 // その URL が、本物の画像として読み込めるか（true / false）
-function probeImage(url, timeoutMs = 4000) {
+function probeImage(url, timeoutMs = 7000) {
     return new Promise((resolve) => {
         const img = new Image();
         const timer = setTimeout(() => finish(false), timeoutMs);   // 待ちすぎ防止
@@ -196,8 +198,9 @@ function clearBookPreview() {
     bookPreview.hidden = true;
     bookRegisterForm.hidden = true;
 }
-//書誌追加モーダル閉じたとき、プレビューと登録欄を片付ける
-document.getElementById('add-book-modal').addEventListener('close', clearBookPreview);
+//書誌追加モーダル閉じたとき、プレビューと登録欄を片付ける→書誌追加モーダルコメントアウト済み
+// document.getElementById('add-book-modal').addEventListener('close', clearBookPreview);
+
 //検索ボタン押したとき
 isbnSearchForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -367,6 +370,8 @@ bookRegisterForm.addEventListener('submit', async (e) => {
         // 成功：続けて次の本を登録できるように、モーダルは開いたままにする
         clearBookPreview();
         isbnSearchForm.reset();
+        loadBooks();
+        loadEntries();
         showToast('✅ 本を登録しました');
     } finally {
         button.disabled = false;  // 途中で return しても、必ず実行される
@@ -538,6 +543,8 @@ sb.auth.onAuthStateChange((event, session) => {
     // ログイン時はアプリ画面を表示、ログアウト時はログイン画面を表示
     if (session) {
         setTimeout(loadSeries, 0);//シリーズデータ取得・描写※１呼吸置いてから実行
+        setTimeout(loadBooks, 0);
+        setTimeout(loadEntries, 0);
         // アプリ画面表示
         loginSection.hidden = true;
         hamburgerMenu.hidden = false;
@@ -547,6 +554,10 @@ sb.auth.onAuthStateChange((event, session) => {
         // ログアウト時データ削除
         seriesList = [];//シリーズデータ
         renderSeriesList();//シリーズデータ描写（描写済み画面の破棄）
+        booksList = [];
+        renderBooksList(); 
+        entriesList = []; 
+        renderEntriesList();
         stopCamera();//カメラの停止
         // ログイン画面表示
         loginSection.hidden = false;
@@ -802,15 +813,23 @@ seriesListEl.addEventListener('click', (e) => {
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 function renderSeriesDetailView() {
     const series = seriesList.find((s) => s.id === currentSeriesId);
-    if (!series) { //シリーズテーブル内に現在選択したidが存在しない場合は一覧画面に戻る
+    if (!series) {
         showSeriesListView();
         return;
-    };
-    document.getElementById('detail-series-name').textContent =series.name
-    document.getElementById('detail-series-memo').textContent =series.memo
-    // document.getElementById('')
-    // ここに本の登録があれば挿入
+    }
+    document.getElementById('detail-series-name').textContent = series.name;
+    document.getElementById('detail-series-memo').textContent = series.memo;
 
+    const seriesBooksListEl = document.getElementById('detail-series-books');
+    const seriesBooksEmptyEl = document.getElementById('detail-series-books-empty');
+    if (seriesBooksListEl) {
+        seriesBooksListEl.replaceChildren();
+        const relatedBooks = booksList.filter((b) => b.series_id === series.id);
+        if (seriesBooksEmptyEl) seriesBooksEmptyEl.hidden = relatedBooks.length > 0;
+        relatedBooks.forEach((book) => {
+            seriesBooksListEl.appendChild(createBookItem(book));
+        });
+    }
 };
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 
@@ -866,8 +885,14 @@ tabBar.addEventListener('click', (e) => {
     //ボタンのdata-viewを読む
     const name =button.dataset.view;
     //画面を切り替え
-    if (name === ('series') ) {
-        showSeriesListView();//一覧の再取得
+    if (name === 'series') {
+        showSeriesListView();
+    } else if (name === 'books') {
+        showView('books');
+        loadBooks();
+    } else if (name === 'entries') {
+        showView('entries');
+        loadEntries();
     } else {
         showView(name);
     }
@@ -1026,6 +1051,393 @@ addTagsForm.addEventListener('submit', async (e) => {
     }
     });
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+let booksList = [];
+const booksListEl = document.getElementById('books-list');
+const booksEmptyEl = document.getElementById('books-empty');
+
+async function loadBooks() {
+    const { data, error } = await sb
+        .from('books')
+        .select('id, isbn, title, author, publisher, cover_url, series_id, volume')
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error(error);
+        showToast('⚠️ エラー：本の取得に失敗しました', 'warning');
+        return;
+    }
+    booksList = data;
+    renderBooksList();
+}
+
+function createBookItem(book) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'book-item';
+    button.dataset.id = book.id;
+
+    button.appendChild(createCoverElement(book.cover_url, book.title));
+
+    const infoDiv = document.createElement('div');
+    infoDiv.className = 'book-info';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'book-title';
+    titleSpan.textContent = book.volume ? `${book.title} (${book.volume}巻)` : book.title;
+    infoDiv.appendChild(titleSpan);
+
+    if (book.author) {
+        const authorSpan = document.createElement('span');
+        authorSpan.className = 'book-author';
+        authorSpan.textContent = book.author;
+        infoDiv.appendChild(authorSpan);
+    }
+
+    button.appendChild(infoDiv);
+
+    const li = document.createElement('li');
+    li.appendChild(button);
+    return li;
+}
+
+function renderBooksList() {
+    if (!booksListEl || !booksEmptyEl) return;
+        booksListEl.replaceChildren();
+        booksEmptyEl.hidden = booksList.length > 0;
+        booksList.forEach((book) => {
+            booksListEl.appendChild(createBookItem(book));
+        });
+}
+// 本棚一覧画面
+let entriesList = [];
+const entriesListEl = document.getElementById('entries-list');
+const entriesEmptyEl = document.getElementById('entries-empty');
+
+async function loadEntries() {
+    const { data, error } = await sb
+        .from('entries')
+        .select(`
+            id,
+            book_id,
+            acquisition,
+            signed,
+            progress,
+            rating,
+            storage_location,
+            memo,
+            books (
+                id,
+                title,
+                author,
+                cover_url,
+                volume
+            )
+        `)
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        console.error(error);
+        showToast('⚠️ エラー：本棚の取得に失敗しました', 'warning');
+        return;
+    }
+    entriesList = data;
+    renderEntriesList();
+}
+
+function createEntryItem(entry) {
+    const book = entry.books || {};
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'entry-item';
+    button.dataset.id = entry.id;
+
+    button.appendChild(createCoverElement(book.cover_url, book.title));
+
+    const infoDiv = document.createElement('div');
+    infoDiv.className = 'entry-info';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'entry-title';
+    titleSpan.textContent = book.title || 'タイトル不明';
+    infoDiv.appendChild(titleSpan);
+
+    // 進捗や置き場所があればサブ情報として表示
+    const metaText = [entry.progress, entry.storage_location].filter(Boolean).join(' / ');
+    if (metaText) {
+        const metaSpan = document.createElement('span');
+        metaSpan.className = 'entry-meta';
+        metaSpan.textContent = metaText;
+        infoDiv.appendChild(metaSpan);
+    }
+
+    button.appendChild(infoDiv);
+
+    const li = document.createElement('li');
+    li.appendChild(button);
+    return li;
+}
+
+function renderEntriesList() {
+    if (!entriesListEl || !entriesEmptyEl) return;
+
+    const filteredEntries = currentAcquisitionFilter === 'all'
+        ? entriesList
+        : entriesList.filter((entry) => entry.acquisition === currentAcquisitionFilter);
+
+    entriesListEl.replaceChildren();
+    entriesEmptyEl.hidden = filteredEntries.length > 0;
+
+    filteredEntries.forEach((entry) => {
+        entriesListEl.appendChild(createEntryItem(entry));
+    });
+}
+
+// シリーズ詳細画面での本一覧表示
+function renderSeriesDetailView() {
+    const series = seriesList.find((s) => s.id === currentSeriesId);
+    if (!series) {
+        showSeriesListView();
+        return;
+    }
+    document.getElementById('detail-series-name').textContent = series.name;
+    document.getElementById('detail-series-memo').textContent = series.memo;
+
+    const seriesBooksListEl = document.getElementById('detail-series-books');
+    const seriesBooksEmptyEl = document.getElementById('detail-series-books-empty');
+    if (seriesBooksListEl) {
+        seriesBooksListEl.replaceChildren();
+        const relatedBooks = booksList.filter((b) => b.series_id === series.id);
+        if (seriesBooksEmptyEl) seriesBooksEmptyEl.hidden = relatedBooks.length > 0;
+        relatedBooks.forEach((book) => {
+            seriesBooksListEl.appendChild(createBookItem(book));
+        });
+    }
+}
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 書影要素を作る共通部品（createNoImage() に寄せた版）
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+function createCoverElement(coverUrl, title) {
+    if (!coverUrl) {
+        return createNoImage();
+    }
+
+    const img = document.createElement('img');
+    img.className = 'book-cover';
+    img.src = coverUrl;
+    img.alt = title ?? '';
+    img.loading = 'lazy';
+
+    // URLが切れていて読み込めなかったときは、NO IMAGE に差し替える
+    img.addEventListener('error', () => {
+        img.replaceWith(createNoImage());
+    }, { once: true });
+
+    return img;
+}
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 本棚画面（entries-view）内のサブタブ切り替え（「本棚」／「本」）
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+const shelfSubTabs = document.getElementById('shelf-sub-tabs');
+const shelfEntriesPanel = document.getElementById('shelf-entries-panel');
+const shelfBooksPanel = document.getElementById('shelf-books-panel');
+
+function setShelfSubTab(tabName) {
+    if (!shelfEntriesPanel || !shelfBooksPanel) return;
+    shelfEntriesPanel.hidden = tabName !== 'entries';
+    shelfBooksPanel.hidden = tabName !== 'books';
+
+    shelfSubTabs?.querySelectorAll('button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.shelfTab === tabName);
+    });
+
+    if (tabName === 'entries') {
+        loadEntries();
+    } else if (tabName === 'books') {
+        loadBooks();
+    }
+}
+
+shelfSubTabs?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-shelf-tab]');
+    if (!btn) return;
+    setShelfSubTab(btn.dataset.shelfTab);
+});
+
+
+
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 本棚一覧クリック → 編集モーダルを開く
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+let currentEntryId = null;
+const PROGRESS_CHOICES = ['未分類', '未読', '読書中', '読了', '中断'];
+
+entriesListEl?.addEventListener('click', (e) => {
+    const button = e.target.closest('.entry-item');
+    if (!button) return;
+
+    const id = button.dataset.id;
+    const entry = entriesList.find((item) => item.id === id);
+    if (!entry) return;
+
+    currentEntryId = id;
+
+    const bookTitleEl = document.getElementById('edit-entry-book-title');
+    if (bookTitleEl) {
+        bookTitleEl.textContent = entry.books?.title ?? '';
+    }
+
+    document.getElementById('edit-entry-id').value = entry.id;
+    const currentAcquisition = entry.acquisition || '未分類';
+    document.querySelectorAll('input[name="edit-entry-acquisition-choice"]').forEach((radio) => {
+    radio.checked = radio.value === currentAcquisition;
+});
+    document.getElementById('edit-entry-signed').checked = Boolean(entry.signed);
+
+    const choiceRadios = document.querySelectorAll('input[name="edit-entry-progress-choice"]');
+    const customInput = document.getElementById('edit-entry-progress-custom');
+    const currentProgress = (entry.progress ?? '').trim() || '未分類';
+
+    if (PROGRESS_CHOICES.includes(currentProgress)) {
+        choiceRadios.forEach((radio) => {
+            radio.checked = radio.value === currentProgress;
+        });
+        customInput.value = '';
+    } else {
+        choiceRadios.forEach((radio) => {
+            radio.checked = false;
+        });
+        customInput.value = currentProgress;
+    }
+
+    document.getElementById('edit-entry-location').value = entry.storage_location ?? '';
+    document.getElementById('edit-entry-memo').value = entry.memo ?? '';
+    document.getElementById('edit-entry-message').textContent = '';
+
+    document.getElementById('edit-entry-modal')?.showModal();
+});
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 本棚編集モーダル - 更新ボタン
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+const editEntryForm = document.getElementById('edit-entry-form');
+const editEntryMessage = document.getElementById('edit-entry-message');
+
+editEntryForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    editEntryMessage.textContent = '';
+
+    const id = document.getElementById('edit-entry-id').value;
+    const selectedAcquisitionRadio = document.querySelector('input[name="edit-entry-acquisition-choice"]:checked');
+    const acquisition = selectedAcquisitionRadio ? selectedAcquisitionRadio.value : '未分類';
+    const signed = document.getElementById('edit-entry-signed').checked;
+
+    // フリー文入力ありなら選択を無視、無ければ選択を使う（空欄不可）
+    const customProgress = document.getElementById('edit-entry-progress-custom').value.trim();
+    const selectedRadio = document.querySelector('input[name="edit-entry-progress-choice"]:checked');
+    const selectedProgress = selectedRadio ? selectedRadio.value : '';
+
+    const progress = customProgress || selectedProgress;
+
+    if (!progress) {
+        showError(editEntryMessage, '読書状況を選択するか、フリー文を入力してください');
+        return;
+    }
+
+    const storage_location = document.getElementById('edit-entry-location').value.trim() || null;
+    const memo = document.getElementById('edit-entry-memo').value.trim() || null;
+
+    const updatePayload = {
+        acquisition,
+        signed,
+        progress,
+        storage_location,
+        memo,
+    };
+
+    if (progress === '読了' && typeof todayInJapan === 'function') {
+        updatePayload.finished_at = todayInJapan();
+    }
+
+    const { error } = await sb
+        .from('entries')
+        .update(updatePayload)
+        .eq('id', id);
+
+    if (error) {
+        console.error(error);
+        showError(editEntryMessage, '本棚情報の更新に失敗しました', error);
+        showToast('⚠️ エラー：本棚情報の更新に失敗しました', 'warning');
+    } else {
+        editEntryMessage.textContent = '';
+        editEntryForm.querySelector('.close-btn')?.click();
+        loadEntries();
+        showToast('✅ 正常：本棚情報を更新しました');
+    }
+});
+
+
+
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+// 本棚（entries）所持状態フィルター
+// ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+let currentAcquisitionFilter = 'all';
+const entryAcquisitionFilterEl = document.getElementById('entry-acquisition-filter');
+
+function setAcquisitionFilter(acquisition) {
+    currentAcquisitionFilter = acquisition || 'all';
+
+    entryAcquisitionFilterEl?.querySelectorAll('button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.acquisition === currentAcquisitionFilter);
+    });
+
+    renderEntriesList();
+}
+
+entryAcquisitionFilterEl?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-acquisition]');
+    if (!btn) return;
+    setAcquisitionFilter(btn.dataset.acquisition);
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

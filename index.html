@@ -43,7 +43,7 @@
                 <!-- 各種登録ボタン -->
                 <div class="action-buttons">
                     <button type="button" class="close-btn">×</button>
-                    <button type="button" class="open-modal-btn" data-modal-target="add-book-modal">本の登録</button>
+                    <!-- <button type="button" class="open-modal-btn" data-modal-target="add-book-modal">本の登録</button> -->
                     <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button>
                     <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button>
                 </div>
@@ -80,11 +80,13 @@
                 <h2 id="detail-series-name"></h2><!--シリーズ名-->
                 <p id="detail-series-memo"></p><!--メモ-->
                 <h3>収録している本</h3>
-                <p>本の登録ができたらここに並べる</p>
+                <p id="detail-series-books-empty" hidden>このシリーズの本はまだありません</p>
+                <ul id="detail-series-books" class="books-list"></ul>
             </section>
             </div>
 
 
+            <!-- 本画面 -->
             <div id="books-view" hidden>
                 <h2>本の登録</h2>
                 <div id="book-mode" class="book-mode">
@@ -128,9 +130,47 @@
             <button type="submit" class="submit-btn">所持として登録</button>
             </form>
             </div>
+
+            <!-- 本棚画面 -->
             <div id="entries-view" hidden>
                 <h2>本棚</h2>
+
+                <!-- 本棚画面内の切り替えボタン（entries / books） -->
+                <div id="shelf-sub-tabs" class="sub-tabs">
+                    <button type="button" data-shelf-tab="entries" class="active">本棚</button>
+                    <button type="button" data-shelf-tab="books">本</button>
+                </div>
+
+                <!-- サブ画面①：本棚（entries） -->
+                <div id="shelf-entries-panel">
+                    <section id="entries-section">
+                        <!-- 所持状態（acquisition）絞り込みボタン -->
+                        <div id="entry-acquisition-filter" class="filter-bar" role="group" aria-label="所持状態で絞り込み">
+                            <button type="button" data-acquisition="all" class="active">すべて</button>
+                            <button type="button" data-acquisition="所持">所持</button>
+                            <button type="button" data-acquisition="欲しい">欲しい</button>
+                            <button type="button" data-acquisition="注文中">注文中</button>
+                            <button type="button" data-acquisition="保存">保存</button>
+                            <button type="button" data-acquisition="未分類">未分類</button>
+                            <button type="button" data-acquisition="売却">売却</button>
+                            <button type="button" data-acquisition="処分">処分</button>
+                        </div>
+
+                        <p id="entries-empty" hidden>まだ本棚に本がありません</p>
+                        <ul id="entries-list" class="entries-list"></ul>
+                    </section>
+                </div>
+
+                <!-- サブ画面②：本（books） -->
+                <div id="shelf-books-panel" hidden>
+                    <section id="books-section">
+                        <p id="books-empty" hidden>まだ本がありません</p>
+                        <ul id="books-list" class="books-list"></ul>
+                    </section>
+                </div>
             </div>
+
+
             <!-- 画面下部ボタン -->
             <nav id="tab-bar">
                 <button type="button" data-view="series" class="active">シリーズ</button>
@@ -142,7 +182,7 @@
         <!-- ------------------------------------------ -->
         <!-- 本 -->
         <!-- ------------------------------------------ -->
-        <!-- 本登録モーダル -->
+        <!-- 本登録モーダル
         <dialog id="add-book-modal">
             <h2>本の登録</h2>
             <form id="isbn-search-form">
@@ -150,9 +190,9 @@
                 <input type="text" id="isbn-input" inputmode="numeric" autocomplete="off" placeholder="978から始まる13桁" required>
                 <div class="error-message" id="add-book-message"></div>
                 <button type="submit">検索</button>
-            </form>
+            </form> -->
 
-            <!-- 取得情報 -->
+            <!-- 取得情報
             <div id="book-preview" class="book-preview" hidden>
                 <div class="book-cover" id="preview-cover"></div>
                     <div class="book-info">
@@ -161,9 +201,9 @@
                     <p id="preview-publisher"></p>
                     <p id="preview-release-date"></p>
                 </div>
-            </div>
+            </div> -->
             <!-- 書誌登録 -->
-            <form id="book-register-form" hidden>
+            <!-- <form id="book-register-form" hidden>
             <label for="book-category">分類</label>
             <select id="book-category">
                 <option value="小説">小説</option>
@@ -177,7 +217,7 @@
         <div class="modal-actions">
         <button type="button" class="close-btn">×</button>
         </div>
-        </dialog>
+        </dialog> -->
 
 
 
@@ -221,6 +261,85 @@
             </form>
         </dialog>
         <!-- ------------------------------------------ -->
+
+
+        <!-- 本棚（entry）編集モーダル -->
+        <dialog id="edit-entry-modal">
+            <h2>本棚の記録を編集</h2>
+            <p id="edit-entry-book-title" class="modal-book-title"></p>
+            <form id="edit-entry-form">
+                <input type="hidden" id="edit-entry-id">
+
+                <!-- 所持状態（acquisition）＋ サイン本（signed） -->
+<fieldset class="acquisition-fieldset">
+                    <legend>所持状態</legend>
+                    <div class="acquisition-choices">
+        <label><input type="radio" name="edit-entry-acquisition-choice" value="未分類"><span>未分類</span></label>
+        <label><input type="radio" name="edit-entry-acquisition-choice" value="欲しい"><span>欲しい</span></label>
+        <label><input type="radio" name="edit-entry-acquisition-choice" value="注文中"><span>注文中</span></label>
+        <label><input type="radio" name="edit-entry-acquisition-choice" value="所持"><span>所持</span></label>
+        <label><input type="radio" name="edit-entry-acquisition-choice" value="保存"><span>保存</span></label>
+        <label><input type="radio" name="edit-entry-acquisition-choice" value="売却"><span>売却</span></label>
+        <label><input type="radio" name="edit-entry-acquisition-choice" value="処分"><span>処分</span></label>
+    </div>
+
+                   <!-- サイン本を別の枠にせず、下の行に自然に並べる -->
+    <div class="signed-row">
+        <label class="checkbox-row">
+            <input type="checkbox" id="edit-entry-signed">
+            <span>サイン本</span>
+        </label>
+    </div>
+</fieldset>
+
+                    <!-- 読書状況（progress：選択＋フリー文、空欄不可、フリー文入力ありなら選択を無視） -->
+                    <fieldset class="progress-fieldset">
+                        <legend>読書状況（空欄不可・フリー文入力時は選択を無視）</legend>
+                        <div class="progress-choices">
+                            <label>
+                                <input type="radio" name="edit-entry-progress-choice" value="未分類">
+                                <span>未分類</span>
+                            </label>
+                            <label>
+                                <input type="radio" name="edit-entry-progress-choice" value="未読">
+                                <span>未読</span>
+                            </label>
+                            <label>
+                                <input type="radio" name="edit-entry-progress-choice" value="読書中">
+                                <span>読書中</span>
+                            </label>
+                            <label>
+                                <input type="radio" name="edit-entry-progress-choice" value="読了">
+                                <span>読了</span>
+                            </label>
+                            <label>
+                                <input type="radio" name="edit-entry-progress-choice" value="中断">
+                                <span>中断</span>
+                            </label>
+                        </div>
+
+                        <label for="edit-entry-progress-custom">フリー文（入力ありなら選択を無視）</label><br>
+                        <input type="text" id="edit-entry-progress-custom" placeholder="例：上巻読了、3話まで">
+                    </fieldset>
+                    <br>
+
+                    <!-- 置き場所・メモ -->
+                    <label for="edit-entry-location">置き場所</label><br>
+                    <input type="text" id="edit-entry-location" placeholder="例：本棚A、電子">
+                    <br>
+
+                    <label for="edit-entry-memo">メモ</label><br>
+                    <input type="text" id="edit-entry-memo" placeholder="任意">
+                </div>
+
+                <div class="error-message" id="edit-entry-message"></div>
+                <div class="modal-actions">
+                    <button type="button" class="close-btn" aria-label="閉じる">×</button>
+                    <button type="submit" class="submit-btn">更新</button>
+                </div>
+            </form>
+        </dialog>
+
 
 
         

@@ -499,3 +499,366 @@ dialog::backdrop {
   position: absolute; left: 15%; right: 15%; top: 30%; bottom: 30%;
   border: 2px solid #fff; border-radius: 8px; pointer-events: none;
 }
+
+
+/* -------------------------------------- */
+/* 本・本棚一覧（書影サイズベース・将来切り替え対応） */
+/* -------------------------------------- */
+.books-list,
+.entries-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.books-list > li,
+.entries-list > li {
+  min-width: 0;
+}
+
+.book-item,
+.entry-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;              /* グリッドの1マスいっぱいに高さを揃える */
+  margin: 0;
+  padding: 6px;
+  text-align: center;
+  background: transparent;
+}
+
+/* 一覧内の書影サイズ */
+.book-item .book-cover,
+.entry-item .book-cover {
+  width: 96px;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+}
+
+.book-item .book-info,
+.entry-item .entry-info {
+  width: 100%;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+/* タイトルは「2行分の高さ」を常に確保して1行でも2行でも高さを揃える */
+.book-item .book-title,
+.entry-item .entry-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.35;
+  min-height: calc(13px * 1.35 * 2); /* 1行でも2行分の高さをキープ */
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.book-item .book-author,
+.entry-item .entry-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  min-height: calc(11px * 1.35);     /* 著者・メタ情報がない本でも高さを揃える場合 */
+  color: var(--gray);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* サブタブ（本棚 / 本）の見た目も軽く整える場合 */
+.sub-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.sub-tabs button {
+  flex: 1;
+  margin: 0;
+}
+.sub-tabs button.active {
+  background: #1f3a5f;
+  color: #fff;
+}
+
+
+
+/* 本棚編集
+.checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"],
+.progress-choices input[type="radio"] {
+  width: auto;
+  padding: 0;
+  margin: 0;
+}
+
+.progress-fieldset {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.progress-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.progress-choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+} */
+
+
+
+
+/* -------------------------------------- */
+/* 本棚編集モーダル：サイン本・読書状況ボタン化 */
+/* -------------------------------------- */
+.checkbox-row {
+  display: block;
+  margin: 10px 0;
+  cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"],
+.progress-choices input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* サイン本：文字自体をボタン化 */
+.checkbox-row span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  color: var(--gray);
+  background: var(--white);
+  font-weight: 500;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.checkbox-row input[type="checkbox"]:checked + span {
+  background: #1f3a5f;
+  border-color: #1f3a5f;
+  color: #fff;
+  font-weight: 700;
+}
+
+.checkbox-row input[type="checkbox"]:focus-visible + span,
+.progress-choices input[type="radio"]:focus-visible + span {
+  outline: 2px solid #1f3a5f;
+  outline-offset: 2px;
+}
+
+.progress-fieldset {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.progress-fieldset legend {
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--gray);
+}
+
+/* 読書状況：選択肢を横並びボタン化 */
+.progress-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.progress-choices label {
+  flex: 1 1 calc(33.333% - 8px);
+  min-width: 76px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.progress-choices span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  color: var(--gray);
+  background: var(--white);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.progress-choices input[type="radio"]:checked + span {
+  background: #1f3a5f;
+  border-color: #1f3a5f;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* -------------------------------------- */
+/* 本棚編集モーダル：所持状態・サイン本・読書状況ボタン化 */
+/* -------------------------------------- */
+.acquisition-fieldset,
+.progress-fieldset {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.acquisition-fieldset legend,
+.progress-fieldset legend {
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--gray);
+}
+
+/* 隠す入力要素（ラジオ・チェックボックス共通） */
+.acquisition-choices input[type="radio"],
+.progress-choices input[type="radio"],
+.checkbox-row input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* 所持状態・読書状況のボタン並び */
+.acquisition-choices,
+.progress-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.progress-choices {
+  margin-bottom: 12px;
+}
+
+.acquisition-choices label,
+.progress-choices label {
+  flex: 1 1 calc(33.333% - 8px);
+  min-width: 72px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.acquisition-choices span,
+.progress-choices span,
+.checkbox-row span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  color: var(--gray);
+  background: var(--white);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+/* 選択中スタイル */
+.acquisition-choices input[type="radio"]:checked + span,
+.progress-choices input[type="radio"]:checked + span,
+.checkbox-row input[type="checkbox"]:checked + span {
+  background: #1f3a5f;
+  border-color: #1f3a5f;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* サイン本は左寄せまたは横幅いっぱいで落ち着かせる */
+.signed-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e0e0e0;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.checkbox-row {
+  margin: 0;
+  cursor: pointer;
+}
+
+.checkbox-row span {
+  min-width: 110px;
+}
+
+/* -------------------------------------- */
+/* 本棚：所持状態フィルターバー */
+/* -------------------------------------- */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.filter-bar button {
+  width: auto;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #ccc;
+  border-radius: 999px;
+  box-shadow: none;
+  font-size: 13px;
+  color: var(--gray);
+  background: var(--white);
+  white-space: nowrap;
+}
+
+.filter-bar button.active {
+  background: #1f3a5f;
+  border-color: #1f3a5f;
+  color: #fff;
+  font-weight: 700;
+}
