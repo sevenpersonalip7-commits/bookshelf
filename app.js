@@ -1153,7 +1153,8 @@ async function loadEntries() {
                 title,
                 author,
                 cover_url,
-                volume
+                volume,
+                category
             )
         `)
         .order('created_at', { ascending: false });
@@ -1404,19 +1405,29 @@ editEntryForm?.addEventListener('submit', async (e) => {
 
 
 
+
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
-// 本棚（entries）所持状態フィルター
+// 本棚（entries）所持状態 ＋ 分類フィルター
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 let currentAcquisitionFilter = 'all';
+let currentCategoryFilter = 'all';
+
 const entryAcquisitionFilterEl = document.getElementById('entry-acquisition-filter');
+const entryCategoryFilterEl = document.getElementById('entry-category-filter');
 
 function setAcquisitionFilter(acquisition) {
     currentAcquisitionFilter = acquisition || 'all';
-
     entryAcquisitionFilterEl?.querySelectorAll('button').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.acquisition === currentAcquisitionFilter);
     });
+    renderEntriesList();
+}
 
+function setCategoryFilter(category) {
+    currentCategoryFilter = category || 'all';
+    entryCategoryFilterEl?.querySelectorAll('button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.category === currentCategoryFilter);
+    });
     renderEntriesList();
 }
 
@@ -1426,9 +1437,93 @@ entryAcquisitionFilterEl?.addEventListener('click', (e) => {
     setAcquisitionFilter(btn.dataset.acquisition);
 });
 
+entryCategoryFilterEl?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-category]');
+    if (!btn) return;
+    setCategoryFilter(btn.dataset.category);
+});
 
+function renderEntriesList() {
+    if (!entriesListEl || !entriesEmptyEl) return;
 
+    const filteredEntries = entriesList.filter((entry) => {
+        const matchAcquisition = currentAcquisitionFilter === 'all'
+            || entry.acquisition === currentAcquisitionFilter;
+        const bookCategory = entry.books?.category;
+        const matchCategory = currentCategoryFilter === 'all'
+            || bookCategory === currentCategoryFilter;
+        return matchAcquisition && matchCategory;
+    });
 
+    entriesListEl.replaceChildren();
+    entriesEmptyEl.hidden = filteredEntries.length > 0;
+
+    filteredEntries.forEach((entry) => {
+        entriesListEl.appendChild(createEntryItem(entry));
+    });
+}
+
+function matchesCategory(entry, categoryFilter) {
+    if (categoryFilter === 'all') return true;
+    const bookCategory = entry.books?.category;
+    if (categoryFilter === 'その他') {
+        return bookCategory === 'その他' || !bookCategory;
+    }
+    return bookCategory === categoryFilter;
+}
+
+function matchesAcquisition(entry, acquisitionFilter) {
+    if (acquisitionFilter === 'all') return true;
+    return entry.acquisition === acquisitionFilter;
+}
+
+function updateEntryFilterCounts() {
+    // 1. 所持状態タブの件数（現在の分類フィルターを反映した件数）
+    const baseByCategory = entriesList.filter((entry) =>
+        matchesCategory(entry, currentCategoryFilter)
+    );
+
+    entryAcquisitionFilterEl?.querySelectorAll('button[data-acquisition]').forEach((btn) => {
+        const acq = btn.dataset.acquisition;
+        const count = acq === 'all'
+            ? baseByCategory.length
+            : baseByCategory.filter((entry) => entry.acquisition === acq).length;
+        const countEl = btn.querySelector('.count');
+        if (countEl) countEl.textContent = `(${count})`;
+    });
+
+    // 2. 分類タブの件数（現在の所持状態フィルターを反映した件数）
+    const baseByAcquisition = entriesList.filter((entry) =>
+        matchesAcquisition(entry, currentAcquisitionFilter)
+    );
+
+    entryCategoryFilterEl?.querySelectorAll('button[data-category]').forEach((btn) => {
+        const cat = btn.dataset.category;
+        const count = cat === 'all'
+            ? baseByAcquisition.length
+            : baseByAcquisition.filter((entry) => matchesCategory(entry, cat)).length;
+        const countEl = btn.querySelector('.count');
+        if (countEl) countEl.textContent = `(${count})`;
+    });
+}
+
+function renderEntriesList() {
+    if (!entriesListEl || !entriesEmptyEl) return;
+
+    updateEntryFilterCounts();
+
+    const filteredEntries = entriesList.filter((entry) =>
+        matchesAcquisition(entry, currentAcquisitionFilter)
+        && matchesCategory(entry, currentCategoryFilter)
+    );
+
+    entriesListEl.replaceChildren();
+    entriesEmptyEl.hidden = filteredEntries.length > 0;
+
+    filteredEntries.forEach((entry) => {
+        entriesListEl.appendChild(createEntryItem(entry));
+    });
+}
 
 
 

@@ -146,14 +146,46 @@
                     <section id="entries-section">
                         <!-- 所持状態（acquisition）絞り込みボタン -->
                         <div id="entry-acquisition-filter" class="filter-bar" role="group" aria-label="所持状態で絞り込み">
-                            <button type="button" data-acquisition="all" class="active">すべて</button>
-                            <button type="button" data-acquisition="所持">所持</button>
-                            <button type="button" data-acquisition="欲しい">欲しい</button>
-                            <button type="button" data-acquisition="注文中">注文中</button>
-                            <button type="button" data-acquisition="保存">保存</button>
-                            <button type="button" data-acquisition="未分類">未分類</button>
-                            <button type="button" data-acquisition="売却">売却</button>
-                            <button type="button" data-acquisition="処分">処分</button>
+                            <button type="button" data-acquisition="all" class="active">
+                                <span class="label">すべて</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-acquisition="所持">
+                                <span class="label">所持</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-acquisition="欲しい">
+                                <span class="label">欲しい</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-acquisition="注文中">
+                                <span class="label">注文中</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-acquisition="保存">
+                                <span class="label">保存</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-acquisition="未分類">
+                                <span class="label">未分類</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-acquisition="売却">
+                                <span class="label">売却</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-acquisition="処分">
+                                <span class="label">処分</span> <span class="count">(0)</span>
+                            </button>
+                        </div>
+
+                        <!-- 分類（category）絞り込みボタン -->
+                        <div id="entry-category-filter" class="filter-bar" role="group" aria-label="分類で絞り込み">
+                            <button type="button" data-category="all" class="active">
+                                <span class="label">すべて</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-category="小説">
+                                <span class="label">小説</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-category="漫画">
+                                <span class="label">漫画</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-category="その他">
+                                <span class="label">その他</span> <span class="count">(0)</span>
+                            </button>
                         </div>
 
                         <p id="entries-empty" hidden>まだ本棚に本がありません</p>
