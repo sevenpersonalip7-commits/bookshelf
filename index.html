@@ -96,7 +96,35 @@
                     </div>
                     <p id="scan-status"></p>
                 </div>
-                <!-- ここへ、モーダルの中身（検索フォーム、プレビュー、登録フォーム）を移動 -->
+
+                <form id="isbn-search-form">
+                <label for="isbn-input">ISBN（13桁）</label><br>
+                <input type="text" id="isbn-input" inputmode="numeric" autocomplete="off" placeholder="978から始まる13桁" required>
+                <div class="error-message" id="add-book-message"></div>
+                <button type="submit">検索</button>
+            </form>
+
+            <!-- 取得情報 -->
+            <div id="book-preview" class="book-preview" hidden>
+                <div class="book-cover" id="preview-cover"></div>
+                    <div class="book-info">
+                    <p id="preview-title" class="book-title"></p>
+                    <p id="preview-author"></p>
+                    <p id="preview-publisher"></p>
+                    <p id="preview-release-date"></p>
+                </div>
+            </div>
+            <!-- 書誌登録 -->
+            <form id="book-register-form" hidden>
+            <label for="book-category">分類</label>
+            <select id="book-category">
+                <option value="小説">小説</option>
+                <option value="漫画">漫画</option>
+                <option value="その他">その他</option>
+            </select>
+            <div class="error-message" id="register-book-message"></div>
+            <button type="submit" class="submit-btn">所持として登録</button>
+            </form>
             </div>
             <div id="entries-view" hidden>
                 <h2>本棚</h2>
