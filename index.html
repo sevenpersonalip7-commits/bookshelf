@@ -46,6 +46,7 @@
                     <!-- <button type="button" class="open-modal-btn" data-modal-target="add-book-modal">本の登録</button> -->
                     <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button>
                     <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button>
+                    <button type="button" class="open-modal-btn" data-modal-target="edit-tags-modal">タグ編集</button>
                 </div>
                     <!-- 更新ボタン -->
                     <!-- <footer class="app-footer"> -->
@@ -531,16 +532,20 @@
             </form>
         </dialog>
         <!-- タグ編集モーダル -->
-        <dialog id ="edit-tags-modal">
+        <dialog id="edit-tags-modal">
             <h2>タグ編集</h2>
             <form id="edit-tags-form">
                 <div class="form-item">
-                    <label for="edit-tags-name">タグ名</label> <br>
+                    <label for="edit-tags-select">編集するタグを選択</label><br>
+                    <select id="edit-tags-select" required></select><br>
+
+                    <label for="edit-tags-name">新しいタグ名</label><br>
                     <input type="text" id="edit-tags-name" placeholder="例：NL,BL,GL,TL..." required><br>
                 </div>
                 <div class="error-message" id="edit-tags-message"></div>
                 <div class="modal-actions">
-                    <button type="button" class="close-btn">×</button>
+                    <button type="button" class="close-btn" aria-label="閉じる">×</button>
+                    <button type="button" id="delete-tag-btn" class="delete-btn">削除</button>
                     <button type="submit" class="submit-btn">更新</button>
                 </div>
             </form>

@@ -221,8 +221,9 @@ document.querySelectorAll('.open-modal-btn').forEach((btn) => {
 
         if (targetId === 'add-series-modal') {
     tagPickerState.add = { selectedIds: new Set(), searchText: '' };
-    renderTagPicker('add');
-}
+    renderTagPicker('add')};
+    if (targetId === 'edit-tags-modal') {populateEditTagSelect()};
+
 
 if (targetId === 'edit-series-modal') {
     const series = seriesList.find((s) => s.id === currentSeriesId);
@@ -955,6 +956,162 @@ addTagsFormEl?.addEventListener('submit', async (e) => {
         showToast('✅ 正常：タグの登録に成功しました');
     }
 });
+
+const editTagsModalEl = document.getElementById('edit-tags-modal');
+const editTagsFormEl = document.getElementById('edit-tags-form');
+const editTagsSelectEl = document.getElementById('edit-tags-select');
+const editTagsNameEl = document.getElementById('edit-tags-name');
+const editTagsMessageEl = document.getElementById('edit-tags-message');
+const deleteTagBtnEl = document.getElementById('delete-tag-btn');
+
+function populateEditTagSelect(preferredTagId = null) {
+    if (!editTagsSelectEl || !editTagsNameEl) return;
+    editTagsSelectEl.replaceChildren();
+
+    if (tagsList.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '登録済みタグがありません';
+        editTagsSelectEl.appendChild(opt);
+        editTagsSelectEl.disabled = true;
+        editTagsNameEl.value = '';
+        editTagsNameEl.disabled = true;
+        if (deleteTagBtnEl) deleteTagBtnEl.disabled = true;
+        return;
+    }
+
+    editTagsSelectEl.disabled = false;
+    editTagsNameEl.disabled = false;
+    if (deleteTagBtnEl) deleteTagBtnEl.disabled = false;
+
+    tagsList.forEach((tag) => {
+        const opt = document.createElement('option');
+        opt.value = String(tag.id);
+        opt.textContent = tag.name;
+        editTagsSelectEl.appendChild(opt);
+    });
+
+    const targetId = preferredTagId ?? tagsList[0].id;
+    editTagsSelectEl.value = String(targetId);
+    const selectedTag = tagsList.find((t) => String(t.id) === String(editTagsSelectEl.value)) || tagsList[0];
+    editTagsNameEl.value = selectedTag?.name ?? '';
+    if (editTagsMessageEl) editTagsMessageEl.textContent = '';
+}
+
+editTagsSelectEl?.addEventListener('change', () => {
+    const selectedTag = tagsList.find((t) => String(t.id) === String(editTagsSelectEl.value));
+    if (editTagsNameEl) {
+        editTagsNameEl.value = selectedTag?.name ?? '';
+    }
+    if (editTagsMessageEl) editTagsMessageEl.textContent = '';
+});
+
+editTagsFormEl?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editTagsSelectEl || !editTagsNameEl) return;
+    if (editTagsMessageEl) editTagsMessageEl.textContent = '';
+
+    const tagId = editTagsSelectEl.value;
+    const name = editTagsNameEl.value.trim();
+
+    if (!tagId) {
+        showError(editTagsMessageEl, '編集するタグを選択してください');
+        return;
+    }
+    if (!name) {
+        showError(editTagsMessageEl, '新しいタグ名を入力してください');
+        return;
+    }
+
+    const submitBtn = e.submitter;
+    if (submitBtn) submitBtn.disabled = true;
+    if (deleteTagBtnEl) deleteTagBtnEl.disabled = true;
+
+    try {
+        const { error } = await sb
+            .from('tags')
+            .update({ name })
+            .eq('id', tagId);
+
+        if (error) {
+            console.error(error);
+            const msg = error.code === '23505'
+                ? 'このタグ名はすでに登録されています'
+                : 'タグの更新に失敗しました';
+            showError(editTagsMessageEl, msg, error);
+            showToast(`⚠️ エラー：${msg}`, 'warning');
+            return;
+        }
+
+        await loadTagsAndSeriesTags();
+        renderTagPicker('add');
+        renderTagPicker('edit');
+        editTagsModalEl?.close();
+        showToast('✅ 正常：タグを更新しました');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (deleteTagBtnEl) deleteTagBtnEl.disabled = false;
+    }
+});
+
+deleteTagBtnEl?.addEventListener('click', async () => {
+    if (!editTagsSelectEl) return;
+    const tagId = editTagsSelectEl.value;
+    const selectedTag = tagsList.find((t) => String(t.id) === String(tagId));
+    if (!selectedTag) return;
+
+    const ok = window.confirm(
+        `タグ「${selectedTag.name}」を削除しますか？\n（シリーズとの紐づけも外れます）`
+    );
+    if (!ok) return;
+
+    if (editTagsMessageEl) editTagsMessageEl.textContent = '';
+    deleteTagBtnEl.disabled = true;
+
+    try {
+        // 外部キーに ON DELETE CASCADE がない場合でも安全に消せるよう先に紐づけを削除
+        const { error: linkError } = await sb
+            .from('series_tags')
+            .delete()
+            .eq('tag_id', tagId);
+
+        if (linkError) {
+            console.error(linkError);
+            showError(editTagsMessageEl, 'タグの紐づけ解除に失敗しました', linkError);
+            showToast('⚠️ エラー：タグの削除に失敗しました', 'warning');
+            return;
+        }
+
+        const { error: deleteError } = await sb
+            .from('tags')
+            .delete()
+            .eq('id', tagId);
+
+        if (deleteError) {
+            console.error(deleteError);
+            showError(editTagsMessageEl, 'タグの削除に失敗しました', deleteError);
+            showToast('⚠️ エラー：タグの削除に失敗しました', 'warning');
+            return;
+        }
+
+        // 削除したタグで絞り込み中だったら「すべて」に戻す
+        if (typeof currentSeriesTagFilter !== 'undefined' && String(currentSeriesTagFilter) === String(tagId)) {
+            currentSeriesTagFilter = 'all';
+        }
+        tagPickerState.add?.selectedIds?.delete(tagId);
+        tagPickerState.edit?.selectedIds?.delete(tagId);
+
+        await loadTagsAndSeriesTags();
+        renderTagPicker('add');
+        renderTagPicker('edit');
+        editTagsModalEl?.close();
+        showToast('✅ タグを削除しました');
+    } finally {
+        deleteTagBtnEl.disabled = false;
+    }
+});
+
+
 
 // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
 // 本（books）・本棚（entries）一覧・フィルター・並び替え・編集
