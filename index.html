@@ -60,35 +60,69 @@
                 </div>
             </dialog>
 
-            <!-- シリーズ一覧画面 -->
-            <div id ="series-list-view">
-                <section id="series-section" >
-                    <h2>シリーズ一覧</h2>
-                    <p id="series-empty" hidden>まだシリーズがありません</p>
-                    <ul id="series-list" class="series-list"></ul>
-                </section>
-            </div>
+<!-- シリーズ一覧画面 -->
+        <div id ="series-list-view">
+            <section id="series-section" >
+
+                <!-- ★追加：シリーズタグ絞り込みバー -->
+                <div id="series-tag-filter" class="filter-bar" role="group" aria-label="タグで絞り込み">
+                    <button type="button" data-tag-filter="all" class="active">
+                        <span class="label">すべて</span> <span class="count">(0)</span>
+                    </button>
+                </div>
+
+                <!-- ★追加：シリーズ並び替えバー -->
+                <div class="sort-bar">
+                    <label for="series-sort-key" class="sort-label">並び替え</label>
+                    <select id="series-sort-key" aria-label="シリーズの並び替え項目">
+                        <option value="created_at">登録日順</option>
+                        <option value="name">シリーズ名順</option>
+                    </select>
+                    <button type="button" id="series-sort-order" class="sort-order-btn" aria-label="シリーズの並び順の昇順・降順を切り替え">
+                        ↓ 新しい順
+                    </button>
+                </div>
+
+                <p id="series-empty" hidden>まだシリーズがありません</p>
+                <ul id="series-list" class="series-list"></ul>
+            </section>
+        </div>
 
             <!-- シリーズ詳細画面 -->
-            <div id ="series-detail-view" hidden>
-                <section id="series-detail-section" >
-                <div class="detail-actions">
-                    <button type="button" class ="back-btn" id = "back-to-list-btn">＜一覧</button><!--一覧へ戻るボタン-->
-                    <button type="button" class="delete-btn" id="delete-series-btn">削除</button><!--削除ボタン-->
-                    <button type="button" class="open-modal-btn" data-modal-target="edit-series-modal">編集</button><!--編集ボタン-->                    
-                </div>
-                <h2 id="detail-series-name"></h2><!--シリーズ名-->
-                <p id="detail-series-memo"></p><!--メモ-->
-                <h3>収録している本</h3>
-                <p id="detail-series-books-empty" hidden>このシリーズの本はまだありません</p>
-                <ul id="detail-series-books" class="books-list"></ul>
-            </section>
+            <div id="series-detail-view" hidden>
+                <section id="series-detail-section">
+                    <div class="detail-actions">
+                        <button type="button" class="back-btn" id="back-to-list-btn">＜一覧</button>
+                        <button type="button" class="delete-btn" id="delete-series-btn">削除</button>
+                        <button type="button" class="open-modal-btn" data-modal-target="edit-series-modal">編集</button>
+                    </div>
+
+                    <div class="series-detail-header">
+                        <h2 id="detail-series-name"></h2>
+                        <span id="detail-series-status" class="series-status-badge"></span>
+                    </div>
+                    <p id="detail-series-memo"></p>
+                    <div id="detail-series-tags" class="series-tags-row"></div>
+
+                    <!-- 巻数アイコンバー（登録済み＝色付きで本データ編集、未登録/次巻＝グレーでトースト通知） -->
+                    <div class="series-volumes-block">
+                        <h3>巻数（タップで本データ編集）</h3>
+                        <p id="detail-series-volumes-empty" hidden>巻数（volume）が設定された本はまだありません</p>
+                        <div id="detail-series-volumes" class="volume-chips-list" role="list"></div>
+                    </div>
+
+                    <!-- 本棚データ一覧（entries単位・タップで本棚データ編集） -->
+                    <div class="series-entries-block">
+                        <h3>本棚データ（タップで本棚データ編集）</h3>
+                        <p id="detail-series-entries-empty" hidden>このシリーズの本棚データはまだありません</p>
+                        <ul id="detail-series-entries" class="entries-list"></ul>
+                    </div>
+                </section>
             </div>
 
 
             <!-- 本画面 -->
             <div id="books-view" hidden>
-                <h2>本の登録</h2>
                 <div id="book-mode" class="book-mode">
                     <button type="button" data-mode="camera">カメラ</button>
                     <button type="button" data-mode="isbn">ISBN入力</button>
@@ -133,7 +167,6 @@
 
             <!-- 本棚画面 -->
             <div id="entries-view" hidden>
-                <h2>本棚</h2>
 
                 <!-- 本棚画面内の切り替えボタン（entries / books） -->
                 <div id="shelf-sub-tabs" class="sub-tabs">
@@ -188,6 +221,20 @@
                             </button>
                         </div>
 
+                        <!-- ★追加：並び替えバー -->
+                        <div class="sort-bar">
+                            <label for="entry-sort-key" class="sort-label">並び替え</label>
+                            <select id="entry-sort-key" aria-label="並び替え項目">
+                                <option value="created_at">登録日順</option>
+                                <option value="title">タイトル順</option>
+                                <option value="author">著者名順</option>
+                                <option value="release_date">発売日順</option>
+                            </select>
+                            <button type="button" id="entry-sort-order" class="sort-order-btn" aria-label="並び順の昇順・降順を切り替え">
+                                ↓ 新しい順
+                            </button>
+                        </div>
+
                         <p id="entries-empty" hidden>まだ本棚に本がありません</p>
                         <ul id="entries-list" class="entries-list"></ul>
                     </section>
@@ -196,12 +243,58 @@
                 <!-- サブ画面②：本（books） -->
                 <div id="shelf-books-panel" hidden>
                     <section id="books-section">
-                        <p id="books-empty" hidden>まだ本がありません</p>
+                        <!-- 分類（category）絞り込みボタン -->
+                        <div id="book-category-filter" class="filter-bar" role="group" aria-label="分類で絞り込み">
+                            <button type="button" data-category="all" class="active">
+                                <span class="label">すべて</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-category="小説">
+                                <span class="label">小説</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-category="漫画">
+                                <span class="label">漫画</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-category="その他">
+                                <span class="label">その他</span> <span class="count">(0)</span>
+                            </button>
+                        </div>
+
+                        <!-- シリーズ紐づけ状況（series_id 有無）絞り込みボタン -->
+                        <div id="book-series-filter" class="filter-bar" role="group" aria-label="シリーズ設定状況で絞り込み">
+                            <button type="button" data-series-filter="all" class="active">
+                                <span class="label">すべて</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-series-filter="unassigned">
+                                <span class="label">シリーズ未設定</span> <span class="count">(0)</span>
+                            </button>
+                            <button type="button" data-series-filter="assigned">
+                                <span class="label">シリーズ設定済み</span> <span class="count">(0)</span>
+                            </button>
+                        </div>
+
+                        <!-- 本一覧並び替えバー（本棚と同様のUI） -->
+                        <div class="sort-bar">
+                            <label for="book-sort-key" class="sort-label">並び替え</label>
+                            <select id="book-sort-key" aria-label="本の並び替え項目">
+                                <option value="created_at">登録日順</option>
+                                <option value="title">タイトル順</option>
+                                <option value="author">著者名順</option>
+                                <option value="release_date">発売日順</option>
+                            </select>
+                            <button type="button" id="book-sort-order" class="sort-order-btn" aria-label="本の並び順の昇順・降順を切り替え">
+                                ↓ 新しい順
+                            </button>
+                        </div>
+
+                        <p id="books-empty" hidden>該当する本がありません</p>
                         <ul id="books-list" class="books-list"></ul>
                     </section>
                 </div>
-            </div>
-
+                    <p id="books-empty" hidden>該当する本がありません</p>
+                        <ul id="books-list" class="books-list"></ul>
+                    </section>
+                </div>
+            </div> <!-- ★ この 1行 を追加して #entries-view を閉じる -->
 
             <!-- 画面下部ボタン -->
             <nav id="tab-bar">
@@ -211,45 +304,67 @@
             </nav>
         </section>
         
-        <!-- ------------------------------------------ -->
-        <!-- 本 -->
-        <!-- ------------------------------------------ -->
-        <!-- 本登録モーダル
-        <dialog id="add-book-modal">
-            <h2>本の登録</h2>
-            <form id="isbn-search-form">
-                <label for="isbn-input">ISBN（13桁）</label><br>
-                <input type="text" id="isbn-input" inputmode="numeric" autocomplete="off" placeholder="978から始まる13桁" required>
-                <div class="error-message" id="add-book-message"></div>
-                <button type="submit">検索</button>
-            </form> -->
+        <!-- 本データ（book）編集モーダル -->
+        <dialog id="edit-book-modal">
+            <h2>本データの編集</h2>
+            <form id="edit-book-form">
+                <input type="hidden" id="edit-book-id">
 
-            <!-- 取得情報
-            <div id="book-preview" class="book-preview" hidden>
-                <div class="book-cover" id="preview-cover"></div>
-                    <div class="book-info">
-                    <p id="preview-title" class="book-title"></p>
-                    <p id="preview-author"></p>
-                    <p id="preview-publisher"></p>
-                    <p id="preview-release-date"></p>
+                <div class="book-readonly-meta">
+                    <span>ISBN：</span>
+                    <strong id="edit-book-isbn-display">-</strong>
                 </div>
-            </div> -->
-            <!-- 書誌登録 -->
-            <!-- <form id="book-register-form" hidden>
-            <label for="book-category">分類</label>
-            <select id="book-category">
-                <option value="小説">小説</option>
-                <option value="漫画">漫画</option>
-                <option value="その他">その他</option>
-            </select>
-            <div class="error-message" id="register-book-message"></div>
-            <button type="submit" class="submit-btn">所持として登録</button>
-            </form>
 
-        <div class="modal-actions">
-        <button type="button" class="close-btn">×</button>
-        </div>
-        </dialog> -->
+                <label for="edit-book-title">タイトル</label><br>
+                <input type="text" id="edit-book-title" required><br>
+
+                <label for="edit-book-author">著者</label><br>
+                <input type="text" id="edit-book-author" placeholder="任意"><br>
+
+                <label for="edit-book-publisher">出版社</label><br>
+                <input type="text" id="edit-book-publisher" placeholder="任意"><br>
+
+                <label for="edit-book-release-date">発売日</label><br>
+                <input type="date" id="edit-book-release-date"><br>
+
+                <label for="edit-book-volume">巻数（小数可：例 1, 2, 0.5）</label><br>
+                <input type="number" id="edit-book-volume" step="any" min="0" placeholder="任意"><br>
+
+                <label for="edit-book-pages">ページ数</label><br>
+                <input type="number" id="edit-book-pages" step="1" min="1" placeholder="任意"><br>
+
+                <label for="edit-book-series">シリーズ</label><br>
+                <select id="edit-book-series">
+                    <option value="">未設定</option>
+                </select><br>
+
+                <label>分類</label>
+                <div class="category-picker" role="radiogroup" aria-label="分類">
+                    <label><input type="radio" name="edit-book-category" value="小説"><span>小説</span></label>
+                    <label><input type="radio" name="edit-book-category" value="漫画"><span>漫画</span></label>
+                    <label><input type="radio" name="edit-book-category" value="その他"><span>その他</span></label>
+                </div>
+
+                <fieldset class="cover-edit-fieldset">
+                    <legend>表紙画像</legend>
+                    <div class="book-preview" id="edit-book-cover-preview-wrap">
+                        <div class="book-cover" id="edit-book-cover-preview"></div>
+                        <div class="book-info">
+                            <label for="edit-book-cover-url">画像URL</label>
+                            <input type="url" id="edit-book-cover-url" placeholder="https://...">
+                            <button type="button" id="refetch-cover-btn" class="secondary-btn">表紙を再取得</button>
+                            <p id="refetch-cover-status" class="help-text"></p>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <div class="error-message" id="edit-book-message"></div>
+                <div class="modal-actions">
+                    <button type="button" class="close-btn" aria-label="閉じる">×</button>
+                    <button type="submit" class="submit-btn">更新</button>
+                </div>
+            </form>
+        </dialog>
 
 
 
@@ -265,6 +380,20 @@
                     <input type="text" id="add-series-name" placeholder="例：天官賜福,魔道祖師..." required><br>
                     <label for="add-series-memo">メモ</label><br>
                     <input type="text" id="add-series-memo" placeholder="任意"><br>
+                    <!-- シリーズ登録モーダル内（add-series-form の form-item 内） -->
+                    <div class="tag-picker-block">
+                        <label for="add-series-tag-search">タグ（検索・選択・新規追加）</label>
+                        <input type="search" id="add-series-tag-search" placeholder="タグ名で検索、または未登録タグを入力" autocomplete="off">
+                        <div id="add-series-selected-tags" class="tag-chips-wrap" aria-label="選択中のタグ"></div>
+                        <div id="add-series-tag-candidates" class="tag-candidates-wrap" aria-label="登録済みタグ候補"></div>
+                        <button type="button" id="add-series-add-tag-btn" class="secondary-btn" hidden></button>
+                    </div>
+
+
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="add-series-completed">
+                        <span>完結済み</span>
+                    </label>
                 </div>
                 <div class="error-message" id="add-series-message"></div>
                 <div class="modal-actions">
@@ -284,6 +413,18 @@
                     <input type="text" id="edit-series-name" placeholder="例：天官賜福,魔道祖師..." required><br>
                     <label for="edit-series-memo">メモ</label><br>
                     <input type="text" id="edit-series-memo" placeholder="任意"><br>
+                    <!-- シリーズ編集モーダル内（edit-series-form の form-item 内） -->
+                    <div class="tag-picker-block">
+                        <label for="edit-series-tag-search">タグ（検索・選択・新規追加）</label>
+                        <input type="search" id="edit-series-tag-search" placeholder="タグ名で検索、または未登録タグを入力" autocomplete="off">
+                        <div id="edit-series-selected-tags" class="tag-chips-wrap" aria-label="選択中のタグ"></div>
+                        <div id="edit-series-tag-candidates" class="tag-candidates-wrap" aria-label="登録済みタグ候補"></div>
+                        <button type="button" id="edit-series-add-tag-btn" class="secondary-btn" hidden></button>
+                    </div>
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="edit-series-completed">
+                        <span>完結済み</span>
+                    </label>
                 </div>
                 <div class="error-message" id="edit-series-message"></div>
                 <div class="modal-actions"> <!--ボタン-->
@@ -315,7 +456,7 @@
         <label><input type="radio" name="edit-entry-acquisition-choice" value="処分"><span>処分</span></label>
     </div>
 
-                   <!-- サイン本を別の枠にせず、下の行に自然に並べる -->
+    <!-- サイン本を別の枠にせず、下の行に自然に並べる -->
     <div class="signed-row">
         <label class="checkbox-row">
             <input type="checkbox" id="edit-entry-signed">
@@ -324,9 +465,9 @@
     </div>
 </fieldset>
 
-                    <!-- 読書状況（progress：選択＋フリー文、空欄不可、フリー文入力ありなら選択を無視） -->
+                    <!-- 読書状況（progress：選択のみ、空欄不可） -->
                     <fieldset class="progress-fieldset">
-                        <legend>読書状況（空欄不可・フリー文入力時は選択を無視）</legend>
+                        <legend>読書状況</legend>
                         <div class="progress-choices">
                             <label>
                                 <input type="radio" name="edit-entry-progress-choice" value="未分類">
@@ -349,9 +490,6 @@
                                 <span>中断</span>
                             </label>
                         </div>
-
-                        <label for="edit-entry-progress-custom">フリー文（入力ありなら選択を無視）</label><br>
-                        <input type="text" id="edit-entry-progress-custom" placeholder="例：上巻読了、3話まで">
                     </fieldset>
                     <br>
 
@@ -362,7 +500,6 @@
 
                     <label for="edit-entry-memo">メモ</label><br>
                     <input type="text" id="edit-entry-memo" placeholder="任意">
-                </div>
 
                 <div class="error-message" id="edit-entry-message"></div>
                 <div class="modal-actions">

@@ -896,3 +896,444 @@ dialog::backdrop {
 .filter-bar button.active .count {
   opacity: 0.95;
 }
+
+
+/* -------------------------------------- */
+/* 本棚：並び替えバー */
+/* -------------------------------------- */
+.sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.sort-label {
+  font-size: 13px;
+  color: var(--gray);
+  white-space: nowrap;
+}
+
+.sort-bar select {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 16px; /* iPhoneの自動ズーム防止 */
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: var(--white);
+}
+
+.sort-order-btn {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1f3a5f;
+  background: var(--white);
+  white-space: nowrap;
+}
+
+.sort-order-btn:active {
+  background: #f0f4f8;
+}
+
+
+/* -------------------------------------- */
+/* シリーズ詳細：巻数アイコンバー・完結バッジ */
+/* -------------------------------------- */
+.series-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.series-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #eef2f6;
+  color: #1f3a5f;
+}
+
+.series-status-badge.is-completed {
+  background: #1f3a5f;
+  color: #fff;
+}
+
+.series-volumes-block,
+.series-entries-block {
+  margin-top: 16px;
+}
+
+.volume-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.volume-chip {
+  width: auto;
+  min-width: 48px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.volume-chip.is-owned {
+  background: #1f3a5f;
+  color: #fff;
+  border: 1px solid #1f3a5f;
+}
+
+.volume-chip.is-missing,
+.volume-chip.is-next {
+  background: #f1f3f5;
+  color: #777;
+  border: 1px dashed #ccc;
+}
+
+/* -------------------------------------- */
+/* 本データ編集モーダル：表紙画像・補助ボタン */
+/* -------------------------------------- */
+.book-readonly-meta {
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f6f7f9;
+  font-size: 14px;
+}
+
+.cover-edit-fieldset {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.cover-edit-fieldset legend {
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--gray);
+}
+
+.secondary-btn {
+  margin-top: 8px;
+  min-height: 40px;
+  border: 1px solid #1f3a5f;
+  border-radius: 8px;
+  color: #1f3a5f;
+  background: var(--white);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.help-text {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--gray);
+}
+
+/* -------------------------------------- */
+/* 本棚・本一覧：並び替えバー */
+/* -------------------------------------- */
+.sort-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.sort-label {
+  font-size: 13px;
+  color: var(--gray);
+  white-space: nowrap;
+}
+
+.sort-bar select {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 16px; /* iOSズーム防止 */
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: var(--white);
+}
+
+.sort-order-btn {
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1f3a5f;
+  background: var(--white);
+  white-space: nowrap;
+}
+
+.sort-order-btn:active {
+  background: #f0f4f8;
+}
+
+/* -------------------------------------- */
+/* シリーズ一覧・詳細：メタ情報・タグチップ */
+/* -------------------------------------- */
+.series-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.series-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.series-item-meta {
+  font-size: 12px;
+  color: var(--gray);
+}
+
+.series-tags-row,
+.tag-chips-wrap,
+.tag-candidates-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #eef2f6;
+  color: #1f3a5f;
+}
+
+.tag-chip-remove-btn {
+  width: auto;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: 999px;
+  box-shadow: none;
+  background: transparent;
+  color: #1f3a5f;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.tag-candidate-btn {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid #cfd6df;
+  border-radius: 999px;
+  box-shadow: none;
+  background: var(--white);
+  color: #1f3a5f;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tag-candidate-btn.is-selected {
+  background: #1f3a5f;
+  color: #fff;
+  border-color: #1f3a5f;
+}
+
+.tag-picker-block {
+  margin-top: 8px;
+}
+
+/* -------------------------------------- */
+/* シリーズ一覧：画像構成（右画像・左情報・下タグ） */
+/* -------------------------------------- */
+.series-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  row-gap: 8px;
+  align-items: start;
+  width: 100%;
+  min-height: 136px;
+  padding: 12px;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.series-main-info {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.series-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-status-meta {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--gray);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-memo-line {
+  font-size: 12px;
+  line-height: 1.35;
+  min-height: 16.2px; /* メモが空でも行高さを一定に保つ */
+  color: var(--gray);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右側に配置する表紙画像 */
+.series-right-cover,
+.series-item .no-image {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  width: 68px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.series-item .no-image {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+}
+
+/* 画像の下までスペースを取るタグ領域（高さ固定・1行スクロール） */
+.series-tags-row {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  margin-top: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.series-tags-row::-webkit-scrollbar {
+  display: none;
+}
+
+.series-tags-row .tag-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* -------------------------------------- */
+/* シリーズ一覧：タグ絞り込みバー           */
+/* -------------------------------------- */
+#series-tag-filter {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+
+#series-tag-filter::-webkit-scrollbar {
+  display: none;
+}
+
+#series-tag-filter button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* -------------------------------------- */
+/* 絞り込みバー：横スライド式（共通）       */
+/* -------------------------------------- */
+#series-tag-filter,
+#entry-acquisition-filter,
+#entry-category-filter,
+#book-category-filter,
+#book-series-filter {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  scrollbar-width: none; /* Firefox */
+  -webkit-overflow-scrolling: touch;
+}
+
+#series-tag-filter::-webkit-scrollbar,
+#entry-acquisition-filter::-webkit-scrollbar,
+#entry-category-filter::-webkit-scrollbar,
+#book-category-filter::-webkit-scrollbar,
+#book-series-filter::-webkit-scrollbar {
+  display: none; /* Chrome / Safari */
+}
+
+#series-tag-filter button,
+#entry-acquisition-filter button,
+#entry-category-filter button,
+#book-category-filter button,
+#book-series-filter button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
