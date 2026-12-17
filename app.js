@@ -1257,8 +1257,11 @@ let lastScannedIsbn = '';
 let lastScannedAt = 0;
 
 function onIsbnRead(isbn) {
+    // 読み取れた時点で「探しています」のカウントは止める
+    clearScanTimers();
+
     const now = Date.now();
-    // 直前と同じISBNを短時間（2.5秒以内）に連続で読んだ場合は無視して競合を防ぐ
+    // 同じISBNを短時間（2.5秒以内）に連続で読んだ場合のみスキップ
     if (isbn === lastScannedIsbn && now - lastScannedAt < 2500) {
         return;
     }
@@ -1270,7 +1273,7 @@ function onIsbnRead(isbn) {
     lastScannedAt = now;
 
     if (scanStatusEl) {
-        scanStatusEl.textContent = '読み取りました。検索中です…';
+        scanStatusEl.textContent = `読み取りました（${isbn}）。検索中です…（カメラはそのまま使えます）`;
     }
     const isbnInputEl = document.getElementById('isbn-input');
     if (isbnInputEl) {
@@ -1323,6 +1326,7 @@ isbnSearchFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (isSearchingIsbn) return;
 
+    clearScanTimers();
     clearBookPreview();
     if (addBookMessageEl) addBookMessageEl.textContent = '';
 
@@ -1334,6 +1338,7 @@ isbnSearchFormEl?.addEventListener('submit', async (e) => {
     }
 
     isSearchingIsbn = true;
+    const stopSearchNotice = startSearchProgressNotice();
     const submitBtn = isbnSearchFormEl.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
     if (addBookMessageEl) addBookMessageEl.textContent = '書誌情報・表紙を検索中…';
@@ -1361,6 +1366,7 @@ isbnSearchFormEl?.addEventListener('submit', async (e) => {
         console.error(err);
         showError(addBookMessageEl, '通信に失敗しました', err);
     } finally {
+        stopSearchNotice();
         isSearchingIsbn = false;
         if (submitBtn) submitBtn.disabled = false;
     }
