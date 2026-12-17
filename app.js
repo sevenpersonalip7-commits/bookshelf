@@ -859,15 +859,39 @@ function renderSeriesEntries(relatedBooks) {
     if (!seriesEntriesListEl || !seriesEntriesEmptyEl) return;
 
     seriesEntriesListEl.replaceChildren();
-    const bookIdSet = new Set(relatedBooks.map((b) => b.id));
-    const relatedEntries = entriesList.filter((entry) => bookIdSet.has(entry.book_id));
+
+    const bookById = new Map(relatedBooks.map((b) => [b.id, b]));
+    const relatedEntries = entriesList
+        .filter((entry) => bookById.has(entry.book_id))
+        .sort((a, b) => {
+            const bookA = bookById.get(a.book_id) || a.books || {};
+            const bookB = bookById.get(b.book_id) || b.books || {};
+
+            const rawVolA = bookA.volume;
+            const rawVolB = bookB.volume;
+            const hasVolA = rawVolA !== null && rawVolA !== undefined && rawVolA !== '' && !Number.isNaN(Number(rawVolA));
+            const hasVolB = rawVolB !== null && rawVolB !== undefined && rawVolB !== '' && !Number.isNaN(Number(rawVolB));
+
+            if (hasVolA && hasVolB) {
+                const volDiff = Number(rawVolA) - Number(rawVolB);
+                if (volDiff !== 0) return volDiff;
+            } else if (hasVolA) {
+                return -1;
+            } else if (hasVolB) {
+                return 1;
+            }
+
+            const titleDiff = compareNullableString(bookA.title, bookB.title, 1);
+            if (titleDiff !== 0) return titleDiff;
+
+            return compareNullableString(a.created_at, b.created_at, 1);
+        });
 
     seriesEntriesEmptyEl.hidden = relatedEntries.length > 0;
     relatedEntries.forEach((entry) => {
         seriesEntriesListEl.appendChild(createEntryItem(entry));
     });
 }
-
 function renderSeriesDetailView() {
     const series = seriesList.find((s) => s.id === currentSeriesId);
     if (!series) {
