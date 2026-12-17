@@ -1,19 +1,16 @@
-/* カラーコードの代わりに使える */
-/* 使い方：var(--primary) など */
+/* カラー・共通変数定義 */
 :root {
   --error: #ff6b6b;
   --success: #51cf66;
   --warning: #f59e0b;
-  --shadow: 0 2px 8px rgba(0,0,0,0.4);
-  --black: #00000000;
+  --primary: #1f3a5f;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --backdrop: rgba(0, 0, 0, 0.4);
   --white: #fff;
   --gray: #666;
 }
 
-/* style · CSS
-*{
-    width: 100%;
-} */
+/* ベースリセット・iOSズーム防止 */
 [hidden] {
   display: none !important;
 }
@@ -22,28 +19,23 @@
   box-sizing: border-box;
 }
 
- /* ===== iPhone向け：勝手にズームしないための設定 ===== */
-
-/* 文字サイズの自動拡大（横向きにしたとき等）を止める */
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
-/* 基準の文字サイズ */
-body {
-  font-size: 16px;
-  line-height: 1.6;
-}
-*, *::before, *::after {
-  box-sizing: border-box;
-}
-
 body {
   margin: 0;
-  color: #222222; /* 全体の基本文字色（真っ黒より少しやわらかい黒） */
+  padding-bottom: 90px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #222222;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
-  -webkit-text-size-adjust: 100%; /* iOSで文字サイズが勝手に変わるのを防ぐ */
+}
+
+body.modal-open {
+  overflow: hidden;
+  touch-action: none;
 }
 
 a {
@@ -59,81 +51,108 @@ textarea {
   font-family: inherit;
 }
 
-button {
-  background: none;
-  border: none;
-  padding: 0;
-}
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-button,
-input,
-select,
-textarea {
-  color: inherit;
-  font-family: inherit;
-}
-
-button {
-  background: none;
-  border: none;
-  padding: 0;
-}
-
-
-
-
-
-
-/* 入力欄は16px以上（これが一番大事） */
 input,
 select,
 textarea {
   width: 100%;
-  font-family: inherit;
   font-size: 16px;
   padding: 10px 12px;
+  margin-bottom: 8px;
 }
 
-/* エラーメッセージ */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+
+button {
+  background: transparent;
+  box-shadow: var(--shadow);
+  border: none;
+  width: 100%;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 8px 16px;
+  margin: 10px auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.field-label {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
 .error-message {
   color: var(--error);
 }
 
+.error-message pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+  font-size: 14px;
+  margin-top: 6px;
+  text-align: left;
+}
 
+.secondary-btn {
+  margin-top: 8px;
+  min-height: 40px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  color: var(--primary);
+  background: var(--white);
+  font-size: 14px;
+  font-weight: 600;
+}
 
-/* -------------------------------------- */
-/* ハンバーガーメニュー、タイトルヘッダー */
-/* -------------------------------------- */
-/* アプリタイトルは中央上に表示 */
+.delete-btn {
+  margin-left: auto;
+}
+
+.help-text {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--gray);
+}
+
+/* ヘッダー・メニューボタン */
 #title {
   position: sticky;
   top: 0;
   z-index: 100;
-  height: 50px;                 /* タイトルバーの高さを決めておくと縦中央が安定 */
+  height: 50px;
   padding: 0 16px;
   background: var(--white);
   border-bottom: 1px solid #ddddddc3;
   display: flex;
-  align-items: center;          /* 左のボタンを縦中央に揃える */
+  align-items: center;
 }
+
 #title h1 {
-position: absolute;
+  position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: auto; /*先ほどの width: 100% を打ち消す*/
+  width: auto;
   margin: 0;
   font-size: 20px;
-  white-space: nowrap;          /* 改行してズレるのを防ぐ */
-  pointer-events: none;         /* タイトル部分がボタンのタップを邪魔しないようにする */
+  white-space: nowrap;
+  pointer-events: none;
 }
+
 #hamburger-menu-button {
-position: relative;
-  z-index: 2;                   /* 念のため h1 より前面にして押しやすくする */
+  position: relative;
+  z-index: 2;
   width: 44px;
   height: 44px;
   min-height: 44px;
@@ -144,82 +163,34 @@ position: relative;
   color: var(--gray);
   font-size: 24px;
   line-height: 1;
-  cursor: pointer;
-}
-/* -------------------------------------- */
-
-
-/* -------------------------------------- */
-/* ボタン関係 */
-/* -------------------------------------- */
-/* ボタンは指で押しやすい高さ（Appleの目安は44px）に */
-button {
-  /* ボタンの初期デザイン（枠線や背景）を消してスッキリさせる */
-  background: transparent;
-  box-shadow: var(--shadow);/*ボタン範囲確認用。最後に消す*/
-  border: none;
-  font-family: inherit;
-  width: 100%;
-  font-size: 16px;
-  min-height: 44px;
-  padding: 8px 16px;
-  margin: 10px auto;
-  touch-action: manipulation;   /* ダブルタップでの拡大を防ぐ */
 }
 
-/* モーダル画面のボタンは横並び表示（キャンセル、登録） */
-.modal-actions{
-  display:flex;
-  gap: 8px
-}
-/* モーダルを開くボタン */
-
-
-/* モーダルを閉じるボタン */
-/* 右上の「×」ボタン */
-.close-btn {
-  position: absolute;
-  top: 12px;           /* 上からの余白 */
-  right: 12px;          /* 右からの余白 */
-  width: auto;
-  margin: 0;
-  padding: 4px 8px;
-  /* ×マークの大きさや色 */
-  font-size: 24px;
-  line-height: 1;
-  color: var(--gray);
-  cursor: pointer;
-}
-
-/* 詳細画面ボタン */
-.detail-actions {
-  display:flex;
-  gap: 100px;
-  width: auto;
-  margin: 0;
-  padding: 4px 8px 0px 0px;
-  /* ×マークの大きさや色 */
-  font-size: 24px;
-  line-height: 1;
-  color: var(--gray);
-  cursor: pointer;
-}
-.detail-actions {
+/* 下部タブバー */
+#tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
   display: flex;
-  gap: 8px;
+  background: var(--white);
+  border-top: 1px solid #ddd;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
-.delete-btn {
-  margin-left: auto;   /* 余った場所を、左の余白として全部使う → 右端に寄る */
+#tab-bar button {
+  flex: 1;
+  margin: 0;
+  box-shadow: none;
+  color: var(--gray);
 }
 
-/* -------------------------------------- */
+#tab-bar button.active {
+  color: var(--primary);
+  font-weight: 700;
+}
 
-
-
-/* -------------------------------------- */
 /* トースト通知 */
-/* -------------------------------------- */
 .toast {
   position: fixed;
   top: 70px;
@@ -236,393 +207,32 @@ button {
   box-shadow: var(--shadow);
   pointer-events: none;
 }
+
 .toast.show {
   opacity: 1;
 }
+
 .toast-success {
   background: var(--success);
   color: #fff;
 }
+
 .toast-error {
   background: var(--error);
   color: #fff;
 }
+
 .toast-warning {
   background: var(--warning);
   color: #fff;
 }
-/* -------------------------------------- */
 
-
-/* -------------------------------------- */
-/* ダイアログ関係 */
-/* -------------------------------------- */
-/* ハンバーガーメニュー画面 */
-#hamburger-menu-modal[open] {
-display: flex;
-  flex-direction: column;
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: auto;                  /* dialog[open] の right: 0 を打ち消す */
-  margin: 0;  
-  margin: 0 auto;               /* 標準の margin: auto による中央寄せを解除 */
-  width: 60vw; 
-  min-width: 220px;             /* 小さすぎるスマホで狭くなりすぎない下限 */
-  max-width: 320px;             /* iPad や PC で広くなりすぎない上限 */
-  height: 100dvh;               /* 画面の上から下までいっぱい */
-  max-height: 100dvh;           /* dialog[open] の 85dvh を上書き */
-  border: none;
-  box-shadow: var(--shadow);
-  border-radius: 16px 16px 0 0; /* 上の角だけ丸める */
-  padding: 20px;
-  overflow-y: auto;             /* 中身が多いときはダイアログ内だけスクロール */
-  overscroll-behavior: contain; /* ダイアログ端のスクロールが背景へ抜けるのを防ぐ */
-  border-radius: 0 16px 16px 0; /*右側の角だけ少し丸める（角張らせるなら 0）*/
+/* モーダル・ハンバーガーメニュー */
+dialog:focus,
+dialog h2[tabindex="-1"]:focus {
+  outline: none;
 }
 
-/* 下部エリア全体を一番下に押しやる */
-#hamburger-menu-modal .menu-bottom-area {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* 不要になった #refresh-btn の margin-top: auto は外してOK */
-.app-footer {
-  margin-top: 0;
-  text-align: center;
-}
-
-#logout-button {
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-
-
-
-/* 開いている dialog を画面下側に寄せる */
-dialog[open] {
-  position: relative;
-  /* position: fixed; */
-  top: auto;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  margin: 0 auto;               /* 標準の margin: auto による中央寄せを解除 */
-  width: 100%;
-  max-width: 540px;             /* iPad や PC でも広がりすぎない上限 */
-  max-height: 85dvh;            /* 画面高さの85%までに収める */
-  border: none;
-  box-shadow: var(--shadow);
-  border-radius: 16px 16px 0 0; /* 上の角だけ丸める */
-  padding: 20px;
-  overflow-y: auto;             /* 中身が多いときはダイアログ内だけスクロール */
-  overscroll-behavior: contain; /* ダイアログ端のスクロールが背景へ抜けるのを防ぐ */
-}
-/* 背景（::backdrop）の影色設定 */
-dialog::backdrop {
-  color: var(--black);
-}
-/* エラー詳細の折り返し設定 */
-.error-message pre {
-  white-space: pre-wrap;      /* 改行(\n)を維持しつつ、幅を超えたら折り返す */
-  overflow-wrap: anywhere;    /* スペースのない長い英単語や文字列も途中で折り返す */
-  word-break: break-word;     /* ブラウザ互換のための折り返し補助 */
-  max-width: 100%;            /* 親要素（ダイアログや枠）を超えないようにする */
-  font-size: 14px;            /* 少し小さめにして読みやすく（任意） */
-  margin-top: 6px;            /* 「詳細」との間に少し余白を作る（任意） */
-  text-align: left;           /* 親が中央寄せでも左揃えで見やすくする（任意） */
-}
-/* -------------------------------------- */
-
-
-/* -------------------------------------- */
-/* シリーズ一覧 　仮画像埋め込み希望*/
-/* -------------------------------------- */
-.series-list {
-  list-style: none;
-  padding: 0;
-}
-.series-item {
-  display: block;
-  text-align: left;
-  margin-bottom: 8px;
-}
-.series-name {
-  display: block;
-  font-weight: 500;
-}
-.series-memo {
-  display: block;
-  font-size: 14px;
-  opacity: 0.7;
-}
-/* -------------------------------------- */
-
-
-
-
-
-
-
-
-
-/* -------------------------------------- */
-/* 本関係 */
-/* -------------------------------------- */
-.book-preview {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;   /* 上にそろえる */
-  margin-top: 16px;
-}
-
-/* ★ これが大事（下の説明を見てください） */
-.book-preview[hidden] {
-  display: none;
-}
-
-.book-cover {
-  width: 96px;
-  flex-shrink: 0;            /* 文字が長くても、表紙は縮ませない */
-  aspect-ratio: 2 / 3;
-  background: #e5e5e5;
-  overflow: hidden;
-}
-
-.book-info {
-  flex: 1;                   /* 残りの幅を全部使う */
-  min-width: 0;              /* 長いタイトルが、はみ出さずに折り返せるようにする */
-}
-
-.book-title {
-  font-weight: 500;
-  margin-bottom: 4px;
-  overflow-wrap: anywhere;   /* 長い文字を、途中で折り返す */
-}
-
-.book-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;        /* 枠いっぱいに、比率を保って表示 */
-}
-
-.no-image {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  color: #777;
-  font-size: 14px;
-}
-
-@media (max-width: 360px) {
-  .book-preview {
-    flex-direction: column;   /* 縦に並べる */
-    align-items: center;      /* 真ん中にそろえる */
-    text-align: center;
-  }
-}
-
-
-
-/* 画像真ん中に置く場合 */
-/* .book-preview {
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-} */
-
-
-.category-picker { display: flex; gap: 8px; margin: 8px 0; }
-.category-picker label { flex: 1; }
-.category-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }  /* 丸い印は隠す */
-.category-picker span {
-  display: block;
-  text-align: center;
-  padding: 10px 0;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  color: var(--gray);
-}
-.category-picker input:checked + span {
-  background: #1f3a5f;      /* 紺 */
-  border-color: #1f3a5f;
-  color: #fff;
-  font-weight: 700;
-}
-
-
-
-
-
-
-
-
-/* -------------------------------------- */
-/* 下部の画面切り替えボタン */
-/* -------------------------------------- */
-#app-section { padding-bottom: 90px; }   /* 最後の行がボタンに隠れないように */
-
-#tab-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  background: var(--white);
-  border-top: 1px solid #ddd;
-  padding-bottom: env(safe-area-inset-bottom);
-}
-#tab-bar button {
-  flex: 1;
-  margin: 0;
-  box-shadow: none;
-  color: var(--gray);
-}
-#tab-bar button.active {
-  color: #1f3a5f;          /* 紺 */
-  font-weight: 700;
-}
-
-/* 本画面 */
-.book-mode { display: flex; gap: 8px; }
-.book-mode button.active { background: #1f3a5f; color: #fff; }
-.scan-frame { position: relative; overflow: hidden; border-radius: 12px; background: #000; }
-#scan-video { display: block; width: 100%; max-height: 16rem; object-fit: cover; }
-.scan-guide {
-  position: absolute; left: 15%; right: 15%; top: 30%; bottom: 30%;
-  border: 2px solid #fff; border-radius: 8px; pointer-events: none;
-}
-
-
-/* -------------------------------------- */
-/* 本・本棚一覧（書影サイズベース・将来切り替え対応） */
-/* -------------------------------------- */
-.books-list,
-.entries-list {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); /* 96px → 112px〜120px に調整 */
-  gap: 12px;
-  align-items: start;
-}
-
-/* 一覧内の書影サイズ：枠（.book-item / .entry-item の padding）の内側いっぱいに広げる */
-.book-item .book-cover,
-.entry-item .book-cover {
-  width: 100%;
-  max-width: 160px; /* 大きくなりすぎ防止の上限（不要なら外してもOK） */
-  height: auto;
-  aspect-ratio: 2 / 3;
-  border-radius: 4px;
-}
-
-
-
-
-.books-list,
-.entries-list {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 12px;
-  align-items: start;
-}
-
-.books-list > li,
-.entries-list > li {
-  min-width: 0;
-}
-
-.book-item,
-.entry-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  height: 100%;              /* グリッドの1マスいっぱいに高さを揃える */
-  margin: 0;
-  padding: 6px;
-  text-align: center;
-  background: transparent;
-}
-
-/* 一覧内の書影サイズ */
-.book-item .book-cover,
-.entry-item .book-cover {
-  width: 96px;
-  height: auto;
-  aspect-ratio: 2 / 3;
-  border-radius: 4px;
-}
-
-.book-item .book-info,
-.entry-item .entry-info {
-  width: 100%;
-  margin-top: 6px;
-  min-width: 0;
-}
-
-/* タイトルは「2行分の高さ」を常に確保して1行でも2行でも高さを揃える */
-.book-item .book-title,
-.entry-item .entry-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 1.35;
-  min-height: calc(13px * 1.35 * 2); /* 1行でも2行分の高さをキープ */
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.book-item .book-author,
-.entry-item .entry-meta {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  line-height: 1.35;
-  min-height: calc(11px * 1.35);     /* 著者・メタ情報がない本でも高さを揃える場合 */
-  color: var(--gray);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* サブタブ（本棚 / 本）の見た目も軽く整える場合 */
-.sub-tabs {
-  display: flex;
-  gap: 8px;
-  margin: 8px 0 12px;
-}
-.sub-tabs button {
-  flex: 1;
-  margin: 0;
-}
-.sub-tabs button.active {
-  background: #1f3a5f;
-  color: #fff;
-}
-
-
-/* モーダル表示中に背景を固定（iOS Safari対策） */
-body.modal-open {
-  overflow: hidden;
-  touch-action: none;
-}
-
-/* 開いている dialog を画面下側に固定 */
 dialog[open] {
   position: fixed;
   top: auto;
@@ -643,224 +253,80 @@ dialog[open] {
   -webkit-overflow-scrolling: touch;
 }
 
-/* 背景（::backdrop）のタッチ・スクロールを止める */
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--backdrop);
   touch-action: none;
 }
 
-
-
-/* -------------------------------------- */
-/* 本棚編集モーダル：サイン本・読書状況ボタン化 */
-/* -------------------------------------- */
-.checkbox-row {
-  display: block;
-  margin: 10px 0;
-  cursor: pointer;
-}
-
-.checkbox-row input[type="checkbox"],
-.progress-choices input[type="radio"] {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-}
-
-/* サイン本：文字自体をボタン化 */
-.checkbox-row span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  color: var(--gray);
-  background: var(--white);
-  font-weight: 500;
-  touch-action: manipulation;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.checkbox-row input[type="checkbox"]:checked + span {
-  background: #1f3a5f;
-  border-color: #1f3a5f;
-  color: #fff;
-  font-weight: 700;
-}
-
-.checkbox-row input[type="checkbox"]:focus-visible + span,
-.progress-choices input[type="radio"]:focus-visible + span {
-  outline: 2px solid #1f3a5f;
-  outline-offset: 2px;
-}
-
-.progress-fieldset {
-  margin: 10px 0;
-  padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-}
-
-.progress-fieldset legend {
-  padding: 0 6px;
-  font-size: 14px;
-  color: var(--gray);
-}
-
-/* 読書状況：選択肢を横並びボタン化 */
-.progress-choices {
+#hamburger-menu-modal[open] {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.progress-choices label {
-  flex: 1 1 calc(33.333% - 8px);
-  min-width: 76px;
+  flex-direction: column;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: auto;
   margin: 0;
-  cursor: pointer;
+  width: 60vw;
+  min-width: 220px;
+  max-width: 320px;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0 16px 16px 0;
 }
 
-.progress-choices span {
+#hamburger-menu-modal .menu-bottom-area {
+  margin-top: auto;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  color: var(--gray);
-  background: var(--white);
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  touch-action: manipulation;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.progress-choices input[type="radio"]:checked + span {
-  background: #1f3a5f;
-  border-color: #1f3a5f;
-  color: #fff;
-  font-weight: 700;
-}
-
-/* -------------------------------------- */
-/* 本棚編集モーダル：所持状態・サイン本・読書状況ボタン化 */
-/* -------------------------------------- */
-.acquisition-fieldset,
-.progress-fieldset {
-  margin: 10px 0;
-  padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-}
-
-.acquisition-fieldset legend,
-.progress-fieldset legend {
-  padding: 0 6px;
-  font-size: 14px;
-  color: var(--gray);
-}
-
-/* 隠す入力要素（ラジオ・チェックボックス共通） */
-.acquisition-choices input[type="radio"],
-.progress-choices input[type="radio"],
-.checkbox-row input[type="checkbox"] {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-}
-
-/* 所持状態・読書状況のボタン並び */
-.acquisition-choices,
-.progress-choices {
-  display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
 }
 
-.progress-choices {
-  margin-bottom: 12px;
+.app-footer {
+  margin-top: 0;
+  text-align: center;
 }
 
-.acquisition-choices label,
-.progress-choices label {
-  flex: 1 1 calc(33.333% - 8px);
-  min-width: 72px;
+#logout-button {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.close-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: auto;
   margin: 0;
-  cursor: pointer;
-}
-
-.acquisition-choices span,
-.progress-choices span,
-.checkbox-row span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  padding: 6px 10px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 24px;
+  line-height: 1;
   color: var(--gray);
-  background: var(--white);
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  touch-action: manipulation;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-/* 選択中スタイル */
-.acquisition-choices input[type="radio"]:checked + span,
-.progress-choices input[type="radio"]:checked + span,
-.checkbox-row input[type="checkbox"]:checked + span {
-  background: #1f3a5f;
-  border-color: #1f3a5f;
-  color: #fff;
-  font-weight: 700;
-}
-
-/* サイン本は左寄せまたは横幅いっぱいで落ち着かせる */
-.signed-row {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed #e0e0e0;
+.modal-actions {
   display: flex;
-  justify-content: flex-start;
+  gap: 8px;
 }
 
-.checkbox-row {
-  margin: 0;
-  cursor: pointer;
-}
-
-.checkbox-row span {
-  min-width: 110px;
-}
-
-/* -------------------------------------- */
-/* 本棚：所持状態フィルターバー */
-/* -------------------------------------- */
+/* 絞り込みバー・並び替えバー */
 .filter-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0 12px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.filter-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .filter-bar button {
+  flex: 0 0 auto;
   width: auto;
   min-width: 0;
   min-height: 36px;
@@ -876,8 +342,8 @@ dialog::backdrop {
 }
 
 .filter-bar button.active {
-  background: #1f3a5f;
-  border-color: #1f3a5f;
+  background: var(--primary);
+  border-color: var(--primary);
   color: #fff;
   font-weight: 700;
 }
@@ -892,10 +358,6 @@ dialog::backdrop {
   opacity: 0.95;
 }
 
-
-/* -------------------------------------- */
-/* 本棚：並び替えバー */
-/* -------------------------------------- */
 .sort-bar {
   display: flex;
   align-items: center;
@@ -914,8 +376,9 @@ dialog::backdrop {
   width: auto;
   min-width: 0;
   min-height: 40px;
+  margin-bottom: 0;
   padding: 6px 10px;
-  font-size: 16px; /* iPhoneの自動ズーム防止 */
+  font-size: 16px;
   border: 1px solid #ccc;
   border-radius: 8px;
   background: var(--white);
@@ -931,7 +394,7 @@ dialog::backdrop {
   box-shadow: none;
   font-size: 13px;
   font-weight: 500;
-  color: #1f3a5f;
+  color: var(--primary);
   background: var(--white);
   white-space: nowrap;
 }
@@ -940,10 +403,216 @@ dialog::backdrop {
   background: #f0f4f8;
 }
 
+/* 書影・プレビュー・選択ボタン群 */
+.book-preview {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-top: 16px;
+}
 
-/* -------------------------------------- */
-/* シリーズ詳細：巻数アイコンバー・完結バッジ */
-/* -------------------------------------- */
+.book-preview[hidden] {
+  display: none;
+}
+
+.book-cover {
+  width: 96px;
+  flex-shrink: 0;
+  aspect-ratio: 2 / 3;
+  background: #e5e5e5;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.book-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.book-title {
+  font-weight: 500;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.no-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #e5e5e5;
+  color: #777;
+  font-size: 14px;
+  border-radius: 4px;
+}
+
+@media (max-width: 360px) {
+  .book-preview {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+}
+
+.category-picker {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.category-picker label {
+  flex: 1;
+}
+
+.category-picker input,
+.acquisition-choices input[type="radio"],
+.progress-choices input[type="radio"],
+.checkbox-row input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.category-picker span {
+  display: block;
+  text-align: center;
+  padding: 10px 0;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  color: var(--gray);
+}
+
+.category-picker input:checked + span,
+.acquisition-choices input[type="radio"]:checked + span,
+.progress-choices input[type="radio"]:checked + span,
+.checkbox-row input[type="checkbox"]:checked + span {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.checkbox-row input[type="checkbox"]:focus-visible + span,
+.progress-choices input[type="radio"]:focus-visible + span {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* シリーズ一覧・詳細 */
+.series-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.series-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  row-gap: 8px;
+  align-items: start;
+  width: 100%;
+  min-height: 136px;
+  margin-bottom: 8px;
+  padding: 12px;
+  text-align: left;
+}
+
+.series-main-info {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.series-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-status-meta,
+.series-memo-line {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--gray);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-memo-line {
+  min-height: 16.2px;
+}
+
+.series-right-cover,
+.series-item .no-image {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  width: 68px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.series-item .no-image {
+  display: inline-flex;
+  font-size: 10px;
+}
+
+.series-tags-row {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  margin-top: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.series-tags-row::-webkit-scrollbar {
+  display: none;
+}
+
+.series-tags-row .tag-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 8px 0 0;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--gray);
+}
+
 .series-detail-header {
   display: flex;
   align-items: center;
@@ -959,11 +628,11 @@ dialog::backdrop {
   font-size: 12px;
   font-weight: 700;
   background: #eef2f6;
-  color: #1f3a5f;
+  color: var(--primary);
 }
 
 .series-status-badge.is-completed {
-  background: #1f3a5f;
+  background: var(--primary);
   color: #fff;
 }
 
@@ -994,9 +663,9 @@ dialog::backdrop {
 }
 
 .volume-chip.is-owned {
-  background: #1f3a5f;
+  background: var(--primary);
   color: #fff;
-  border: 1px solid #1f3a5f;
+  border: 1px solid var(--primary);
 }
 
 .volume-chip.is-missing,
@@ -1006,118 +675,11 @@ dialog::backdrop {
   border: 1px dashed #ccc;
 }
 
-/* -------------------------------------- */
-/* 本データ編集モーダル：表紙画像・補助ボタン */
-/* -------------------------------------- */
-.book-readonly-meta {
-  margin: 8px 0 12px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #f6f7f9;
-  font-size: 14px;
-}
-
-.cover-edit-fieldset {
-  margin: 12px 0;
-  padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-}
-
-.cover-edit-fieldset legend {
-  padding: 0 6px;
-  font-size: 14px;
-  color: var(--gray);
-}
-
-.secondary-btn {
+/* タグピッカー */
+.tag-picker-block {
   margin-top: 8px;
-  min-height: 40px;
-  border: 1px solid #1f3a5f;
-  border-radius: 8px;
-  color: #1f3a5f;
-  background: var(--white);
-  font-size: 14px;
-  font-weight: 600;
 }
 
-.help-text {
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--gray);
-}
-
-/* -------------------------------------- */
-/* 本棚・本一覧：並び替えバー */
-/* -------------------------------------- */
-.sort-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0 12px;
-}
-
-.sort-label {
-  font-size: 13px;
-  color: var(--gray);
-  white-space: nowrap;
-}
-
-.sort-bar select {
-  flex: 1;
-  width: auto;
-  min-width: 0;
-  min-height: 40px;
-  padding: 6px 10px;
-  font-size: 16px; /* iOSズーム防止 */
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  background: var(--white);
-}
-
-.sort-order-btn {
-  width: auto;
-  min-height: 40px;
-  margin: 0;
-  padding: 6px 12px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  box-shadow: none;
-  font-size: 13px;
-  font-weight: 500;
-  color: #1f3a5f;
-  background: var(--white);
-  white-space: nowrap;
-}
-
-.sort-order-btn:active {
-  background: #f0f4f8;
-}
-
-/* -------------------------------------- */
-/* シリーズ一覧・詳細：メタ情報・タグチップ */
-/* -------------------------------------- */
-.series-item {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.series-item-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-}
-
-.series-item-meta {
-  font-size: 12px;
-  color: var(--gray);
-}
-
-.series-tags-row,
 .tag-chips-wrap,
 .tag-candidates-wrap {
   display: flex;
@@ -1135,7 +697,7 @@ dialog::backdrop {
   font-size: 12px;
   font-weight: 600;
   background: #eef2f6;
-  color: #1f3a5f;
+  color: var(--primary);
 }
 
 .tag-chip-remove-btn {
@@ -1143,11 +705,10 @@ dialog::backdrop {
   min-height: 24px;
   margin: 0;
   padding: 0 4px;
-  border: none;
   border-radius: 999px;
   box-shadow: none;
   background: transparent;
-  color: #1f3a5f;
+  color: var(--primary);
   font-size: 14px;
   line-height: 1;
 }
@@ -1161,196 +722,215 @@ dialog::backdrop {
   border-radius: 999px;
   box-shadow: none;
   background: var(--white);
-  color: #1f3a5f;
+  color: var(--primary);
   font-size: 12px;
   font-weight: 500;
 }
 
 .tag-candidate-btn.is-selected {
-  background: #1f3a5f;
+  background: var(--primary);
   color: #fff;
-  border-color: #1f3a5f;
+  border-color: var(--primary);
 }
 
-.tag-picker-block {
-  margin-top: 8px;
-}
-
-/* -------------------------------------- */
-/* シリーズ一覧：画像構成（右画像・左情報・下タグ） */
-/* -------------------------------------- */
-.series-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 68px;
-  grid-template-rows: auto auto;
-  column-gap: 12px;
-  row-gap: 8px;
-  align-items: start;
-  width: 100%;
-  min-height: 136px;
-  padding: 12px;
-  text-align: left;
-  box-sizing: border-box;
-}
-
-.series-main-info {
-  grid-column: 1;
-  grid-row: 1;
-  min-width: 0;
+/* 本登録・スキャン画面 */
+.book-mode {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.series-name {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.series-status-meta {
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--gray);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.series-memo-line {
-  font-size: 12px;
-  line-height: 1.35;
-  min-height: 16.2px; /* メモが空でも行高さを一定に保つ */
-  color: var(--gray);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 右側に配置する表紙画像 */
-.series-right-cover,
-.series-item .no-image {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
-  width: 68px;
-  height: 96px;
-  object-fit: cover;
-  border-radius: 6px;
-}
-
-.series-item .no-image {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-}
-
-/* 画像の下までスペースを取るタグ領域（高さ固定・1行スクロール） */
-.series-tags-row {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 28px;
-  margin-top: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.series-tags-row::-webkit-scrollbar {
-  display: none;
-}
-
-.series-tags-row .tag-chip {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-/* -------------------------------------- */
-/* シリーズ一覧：タグ絞り込みバー           */
-/* -------------------------------------- */
-#series-tag-filter {
-  display: flex;
-  flex-wrap: nowrap;
   gap: 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding-bottom: 6px;
-  margin-bottom: 10px;
-  scrollbar-width: none;
 }
 
-#series-tag-filter::-webkit-scrollbar {
-  display: none;
+.book-mode button.active {
+  background: var(--primary);
+  color: #fff;
 }
 
-#series-tag-filter button {
-  flex: 0 0 auto;
-  white-space: nowrap;
+.scan-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  margin-top: 12px;
 }
 
-/* -------------------------------------- */
-/* 絞り込みバー：横スライド式（共通）       */
-/* -------------------------------------- */
-#series-tag-filter,
-#entry-acquisition-filter,
-#entry-category-filter,
-#book-category-filter,
-#book-series-filter {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding-bottom: 6px;
-  margin-bottom: 8px;
-  scrollbar-width: none; /* Firefox */
-  -webkit-overflow-scrolling: touch;
-}
-
-#series-tag-filter::-webkit-scrollbar,
-#entry-acquisition-filter::-webkit-scrollbar,
-#entry-category-filter::-webkit-scrollbar,
-#book-category-filter::-webkit-scrollbar,
-#book-series-filter::-webkit-scrollbar {
-  display: none; /* Chrome / Safari */
-}
-
-#series-tag-filter button,
-#entry-acquisition-filter button,
-#entry-category-filter button,
-#book-category-filter button,
-#book-series-filter button {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-/* iPhoneで input[type="date"] が横にはみ出すのを防ぐ */
-input[type="date"] {
-  -webkit-appearance: none;
-  appearance: none;
+#scan-video {
   display: block;
   width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 44px;
-  text-align: left;
+  max-height: 16rem;
+  object-fit: cover;
 }
 
-dialog[open] {
-  /* 既存のプロパティはそのままで、以下を追加 */
-  overflow-x: hidden;
+.scan-guide {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: 30%;
+  bottom: 30%;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  pointer-events: none;
 }
-/* フォーカス時の青い枠線を消す */
-dialog,
-dialog h2 [tabindex="-1"]:focus {
-  outline: none;
+
+/* 本棚・本一覧 */
+.sub-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.sub-tabs button {
+  flex: 1;
+  margin: 0;
+}
+
+.sub-tabs button.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+.books-list,
+.entries-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.books-list > li,
+.entries-list > li {
+  min-width: 0;
+}
+
+.book-item,
+.entry-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 6px;
+  text-align: center;
+  background: transparent;
+}
+
+.book-item .book-cover,
+.entry-item .book-cover {
+  width: 100%;
+  max-width: 160px;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+
+.book-item .book-info,
+.entry-item .entry-info {
+  width: 100%;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.book-item .book-title,
+.entry-item .entry-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.35;
+  min-height: calc(13px * 1.35 * 2);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.book-item .book-author,
+.entry-item .entry-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  min-height: calc(11px * 1.35);
+  color: var(--gray);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 本データ編集・本棚編集モーダル */
+.book-readonly-meta {
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f6f7f9;
+  font-size: 14px;
+}
+
+.cover-edit-fieldset,
+.acquisition-fieldset,
+.progress-fieldset {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.cover-edit-fieldset legend,
+.acquisition-fieldset legend,
+.progress-fieldset legend {
+  padding: 0 6px;
+  font-size: 14px;
+  color: var(--gray);
+}
+
+.acquisition-choices,
+.progress-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acquisition-choices label,
+.progress-choices label {
+  flex: 1 1 calc(33.333% - 8px);
+  min-width: 72px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.acquisition-choices span,
+.progress-choices span,
+.checkbox-row span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  color: var(--gray);
+  background: var(--white);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.signed-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e0e0e0;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.checkbox-row {
+  display: inline-flex;
+  margin: 8px 0;
+  cursor: pointer;
+}
+
+.checkbox-row span {
+  min-width: 110px;
 }
