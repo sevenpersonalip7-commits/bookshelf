@@ -1007,6 +1007,57 @@ const scanStatusEl = document.getElementById('scan-status');
 let bookDraft = null;
 const isProvisional = (title) => /[（(]仮[）)]/.test(title ?? '');
 
+let scanWatchdogTimer = null;
+let scanElapsedTimer = null;
+
+//スマホのカメラ読み込み改善用
+function clearScanTimers() {
+    if (scanWatchdogTimer) {
+        clearTimeout(scanWatchdogTimer);
+        scanWatchdogTimer = null;
+    }
+    if (scanElapsedTimer) {
+        clearInterval(scanElapsedTimer);
+        scanElapsedTimer = null;
+    }
+}
+
+function startScanWatchdog() {
+    clearScanTimers();
+    const startedAt = Date.now();
+
+    scanElapsedTimer = setInterval(() => {
+        const sec = Math.floor((Date.now() - startedAt) / 1000);
+        if (!scanStatusEl || isSearchingIsbn) return;
+        if (sec >= 4 && sec < 12) {
+            scanStatusEl.textContent = `バーコードを探しています…（${sec}秒経過：ピントが合わない場合は少し離してみてください）`;
+        }
+    }, 1000);
+
+    // 12秒経っても読めない場合、エラーではなく「時間がかかっている案内」を出す
+    scanWatchdogTimer = setTimeout(() => {
+        if (!scanStatusEl || isSearchingIsbn) return;
+        scanStatusEl.textContent = '読み取りに時間がかかっています。明るさや距離を調整するか、下の入力欄からISBNを入力できます。';
+    }, 12000);
+}
+
+// 検索中のフリーズ誤認防止
+function startSearchProgressNotice() {
+    let sec = 0;
+    const timer = setInterval(() => {
+        sec += 1;
+        if (!isSearchingIsbn) {
+            clearInterval(timer);
+            return;
+        }
+        if (addBookMessageEl && sec >= 3) {
+            addBookMessageEl.textContent = `書誌情報・表紙を検索中…（${sec}秒経過）`;
+        }
+    }, 1000);
+    return () => clearInterval(timer);
+}
+
+
 // 13桁ISBNの桁数・接頭辞・チェックディジットを検証する
 function validateIsbn(input) {
     const s = input.normalize('NFKC').replace(/[-\s]/g, '');
@@ -1243,6 +1294,9 @@ function setBookMode(mode) {
         stopCamera();
         return;
     }
+
+    startScanWatchdog();
+    startSearchProgressNotice()
 
     scanStatusEl.textContent = 'バーコードの上の段を、白い枠に入れてください';
     startCamera(onIsbnRead).catch((err) => {
