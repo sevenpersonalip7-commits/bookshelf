@@ -2123,13 +2123,19 @@ const addOwnedEntryStatusEl = document.getElementById('add-owned-entry-status');
 
 function syncAddOwnedEntryButton(bookId) {
     if (!addOwnedEntryBtnEl) return;
-    const alreadyOwned = entriesList.some(
+    const ownedCount = entriesList.filter(
         (entry) => entry.book_id === bookId && entry.acquisition === '所持'
-    );
-    addOwnedEntryBtnEl.disabled = alreadyOwned;
-    addOwnedEntryBtnEl.textContent = alreadyOwned ? '所持として追加済み' : '所持として本棚に追加';
-    if (addOwnedEntryStatusEl && alreadyOwned) {
-        addOwnedEntryStatusEl.textContent = 'すでに「所持」として本棚に登録されています';
+    ).length;
+
+    addOwnedEntryBtnEl.disabled = false;
+    addOwnedEntryBtnEl.textContent = ownedCount > 0
+        ? `所持として追加する（現在${ownedCount}冊）`
+        : '所持として本棚に追加';
+
+    if (addOwnedEntryStatusEl) {
+        addOwnedEntryStatusEl.textContent = ownedCount > 0
+            ? `すでに「所持」が${ownedCount}件登録されています。さらに追加できます。`
+            : '';
     }
 }
 
@@ -2167,15 +2173,6 @@ function openEditBookModal(bookId) {
 addOwnedEntryBtnEl?.addEventListener('click', async () => {
     if (!currentEditingBook) return;
     if (addOwnedEntryStatusEl) addOwnedEntryStatusEl.textContent = '';
-
-    const alreadyOwned = entriesList.some(
-        (entry) => entry.book_id === currentEditingBook.id && entry.acquisition === '所持'
-    );
-    if (alreadyOwned) {
-        syncAddOwnedEntryButton(currentEditingBook.id);
-        showToast('すでに「所持」として本棚にあります');
-        return;
-    }
 
     addOwnedEntryBtnEl.disabled = true;
     addOwnedEntryBtnEl.textContent = '追加中…';
