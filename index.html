@@ -291,10 +291,6 @@
                         <ul id="books-list" class="books-list"></ul>
                     </section>
                 </div>
-                    <p id="books-empty" hidden>該当する本がありません</p>
-                        <ul id="books-list" class="books-list"></ul>
-                    </section>
-                </div>
             </div> <!-- ★ この 1行 を追加して #entries-view を閉じる -->
 
             <!-- 画面下部ボタン -->
@@ -307,7 +303,7 @@
         
         <!-- 本データ（book）編集モーダル -->
         <dialog id="edit-book-modal">
-            <h2>本データの編集</h2>
+            <h2 tabindex="-1" autofocus>本データの編集</h2>
             <form id="edit-book-form">
                 <input type="hidden" id="edit-book-id">
 
@@ -374,7 +370,7 @@
         <!-- ------------------------------------------ -->
         <!-- シリーズ登録モーダル -->
         <dialog id="add-series-modal">
-            <h2>シリーズ登録</h2>
+            <h2 tabindex="-1" autofocus>シリーズ登録</h2>
             <form id="add-series-form">
                 <div class="form-item">
                     <label for="add-series-name">シリーズ名</label> <br>
@@ -406,7 +402,7 @@
 
         <!-- シリーズ編集モーダル -->
         <dialog id="edit-series-modal">
-            <h2>シリーズ編集</h2>
+            <h2 tabindex="-1" autofocus>シリーズ編集</h2>
             <form id="edit-series-form">
                 <input type="hidden" id="edit-series-id"><!--idを覚えておくための箱-->
                 <div class="form-item">
@@ -439,7 +435,7 @@
 
         <!-- 本棚（entry）編集モーダル -->
         <dialog id="edit-entry-modal">
-            <h2>本棚の記録を編集</h2>
+            <h2 tabindex="-1" autofocus>本棚の記録を編集</h2>
             <p id="edit-entry-book-title" class="modal-book-title"></p>
             <form id="edit-entry-form">
                 <input type="hidden" id="edit-entry-id">
@@ -518,7 +514,7 @@
         <!-- ------------------------------------------ -->
         <!-- タグ登録モーダル -->
         <dialog id="add-tags-modal">
-            <h2>タグ登録</h2>
+            <h2 tabindex="-1" autofocus>タグ登録</h2>
             <form id="add-tags-form">
                 <div class="form-item">
                     <label for="add-tags-name">タグ名</label> <br>
@@ -533,7 +529,7 @@
         </dialog>
         <!-- タグ編集モーダル -->
         <dialog id="edit-tags-modal">
-            <h2>タグ編集</h2>
+            <h2 tabindex="-1" autofocus>タグ編集</h2>
             <form id="edit-tags-form">
                 <div class="form-item">
                     <label for="edit-tags-select">編集するタグを選択</label><br>

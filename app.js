@@ -224,24 +224,36 @@ document.querySelectorAll('.open-modal-btn').forEach((btn) => {
     renderTagPicker('add')};
     if (targetId === 'edit-tags-modal') {populateEditTagSelect()};
 
-
-if (targetId === 'edit-series-modal') {
-    const series = seriesList.find((s) => s.id === currentSeriesId);
-    if (series) {
-        document.getElementById('edit-series-id').value = currentSeriesId;
-        document.getElementById('edit-series-name').value = series.name;
-        document.getElementById('edit-series-memo').value = series.memo ?? '';
-        document.getElementById('edit-series-completed').checked = Boolean(series.is_completed);
-        tagPickerState.edit = {
-            selectedIds: new Set(seriesTagMap.get(currentSeriesId) || []),
-            searchText: '',
-        };
-        renderTagPicker('edit');
+    if (targetId === 'edit-series-modal') {
+        const series = seriesList.find((s) => s.id === currentSeriesId);
+        if (series) {
+            document.getElementById('edit-series-id').value = currentSeriesId;
+            document.getElementById('edit-series-name').value = series.name;
+            document.getElementById('edit-series-memo').value = series.memo ?? '';
+            document.getElementById('edit-series-completed').checked = Boolean(series.is_completed);
+            tagPickerState.edit = {
+                selectedIds: new Set(seriesTagMap.get(currentSeriesId) || []),
+                searchText: '',
+            };
+            renderTagPicker('edit');
+        }
     }
-}
         modal.showModal();
+        lockBodyScroll();
     });
 });
+
+// app.js の dialog 共通処理のあたりに追加・修正
+function lockBodyScroll() {
+    document.body.classList.add('modal-open');
+}
+
+function unlockBodyScroll() {
+    // 他のモーダルが開いていなければ解除
+    if (!document.querySelector('dialog[open]')) {
+        document.body.classList.remove('modal-open');
+    }
+}
 
 document.querySelectorAll('.close-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -263,6 +275,7 @@ document.querySelectorAll('dialog').forEach((dialog) => {
     dialog.addEventListener('close', () => {
         dialog.querySelectorAll('form').forEach((form) => form.reset());
         dialog.querySelectorAll('.error-message').forEach((el) => { el.textContent = ''; });
+        unlockBodyScroll();
     });
 });
 
