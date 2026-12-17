@@ -241,6 +241,15 @@ const views = {
     books:   { el: booksViewEl,       title: '本' },
     entries: { el: entriesViewEl,     title: '本棚' },
 };
+const GITHUB_OWNER = 'sevenpersonalip7-commits';
+const GITHUB_REPO = 'bookshelf';
+const GITHUB_BRANCH = 'main'; // 必要に応じて変更
+
+const UPDATE_LOG_STORAGE_KEY = 'bookshelf_last_update_log_v1';
+
+const updateChangelogEl = document.getElementById('update-changelog');
+const updateChangelogMetaEl = document.getElementById('update-changelog-meta');
+const updateChangelogNoteEl = document.getElementById('update-changelog-note');
 
 if (appVersionEl) {
     appVersionEl.textContent = `確認日時：${new Date().toLocaleString('ja-JP')} `;
@@ -261,12 +270,12 @@ function showView(name) {
     });
 
     isbnSearchFormEl?.reset();
-    if (name === 'books') {
-        setBookMode('camera');
-    } else {
-        stopCamera();
-        clearBookPreview();
-    }
+        if (name === 'books') {
+            setBookMode('isbn');
+        } else {
+            stopCamera();
+            clearBookPreview();
+        }
 }
 
 // 認証状態の変化に応じて画面表示とデータを初期化する
@@ -326,6 +335,56 @@ logoutButtonEl?.addEventListener('click', async () => {
     await sb.auth.signOut();
 });
 
+// 保存済みの更新日時と変更内容文をメニューに反映する
+function renderSavedUpdateLog() {
+    if (!updateChangelogEl || !updateChangelogMetaEl || !updateChangelogNoteEl) return;
+    try {
+        const saved = JSON.parse(localStorage.getItem(UPDATE_LOG_STORAGE_KEY) || 'null');
+        if (!saved || !saved.updatedAt) {
+            updateChangelogEl.hidden = true;
+            return;
+        }
+        updateChangelogMetaEl.textContent = `最新更新：${saved.updatedAt}`;
+        updateChangelogNoteEl.textContent = saved.note || '変更内容の記録なし';
+        updateChangelogEl.hidden = false;
+    } catch {
+        updateChangelogEl.hidden = true;
+    }
+}
+
+// GitHubの最新コミットから更新日時と変更内容を取得する
+async function fetchLatestGitHubUpdate() {
+    if (!GITHUB_OWNER || !GITHUB_REPO || GITHUB_OWNER.startsWith('あなたの')) {
+        return null;
+    }
+    const url = `https://api.github.com/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/commits?sha=${encodeURIComponent(GITHUB_BRANCH)}&per_page=1`;
+    const res = await fetch(url, {
+        headers: { Accept: 'application/vnd.github+json' },
+        cache: 'no-store',
+    });
+    if (!res.ok) {
+        throw new Error(`GitHub API: ${res.status}`);
+    }
+    const commits = await res.json();
+    const latest = Array.isArray(commits) ? commits[0] : null;
+    if (!latest?.commit) return null;
+
+    const rawDate = latest.commit.committer?.date || latest.commit.author?.date;
+    const formattedDate = rawDate
+        ? new Date(rawDate).toLocaleString('ja-JP')
+        : new Date().toLocaleString('ja-JP');
+
+    const fullMessage = (latest.commit.message || '').trim();
+    const firstLine = fullMessage.split('\n')[0] || '変更内容の記載なし';
+
+    return {
+        updatedAt: formattedDate,
+        note: firstLine,
+    };
+}
+
+renderSavedUpdateLog();
+
 // 最新リソースを再取得して画面をリロードする
 async function refreshApp() {
     const refreshBtn = document.getElementById('refresh-btn');
@@ -333,16 +392,34 @@ async function refreshApp() {
         refreshBtn.disabled = true;
         refreshBtn.textContent = '更新中…';
     }
+    showToast('🔄 GitHubから最新情報を確認中…');
+
     try {
-        const urls = ['./', 'index.html', 'style.css', 'app.js', 'camera.js'];
-        await Promise.all(urls.map((u) => fetch(u, { cache: 'reload' })));
+        const ghInfo = await fetchLatestGitHubUpdate();
+        if (ghInfo) {
+            localStorage.setItem(UPDATE_LOG_STORAGE_KEY, JSON.stringify(ghInfo));
+            renderSavedUpdateLog();
+        }
     } catch (err) {
         console.error(err);
     }
-    location.reload();
+
+    try {
+        const urls = ['./', 'index.html', 'style.css', 'app.js', 'camera.js'];
+        await Promise.all(urls.map((u) => fetch(u, { cache: 'reload' })));
+        showToast('✅ 最新に更新しました');
+    } catch (err) {
+        console.error(err);
+        showToast('⚠️ 更新の確認中に一部通信エラーが発生しました', 'warning');
+    }
+
+    setTimeout(() => {
+        location.reload();
+    }, 350);
 }
 
 document.getElementById('refresh-btn')?.addEventListener('click', refreshApp);
+
 
 // 下部タブバーの切り替え処理
 tabBarEl?.addEventListener('click', (e) => {
@@ -493,7 +570,11 @@ function matchesSeriesTag(series, tagFilter = currentSeriesTagFilter) {
     return tagIds.includes(tagFilter);
 }
 
-// シリーズタグ絞り込みバーを描画する
+// シリーズタグ絞り込みバーを描画する（「すべて」→ 件数降順（0件は非表示）→「タグなし」※0件は非表示）
+// ### 挙動の補足
+// * 通常は件数が `1` 件以上のタグだけが件数が多い順に表示されます。
+// * 「タグなし」のシリーズが `0` 件のときも非表示になります。
+// * 選択中のタグが `0` 件になった場合も、一度はボタンが残るので「今どの絞り込み状態か」が分かりやすくなっています。
 function renderSeriesTagFilterBar() {
     if (!seriesTagFilterEl) return;
 
@@ -526,13 +607,30 @@ function renderSeriesTagFilterBar() {
         return btn;
     };
 
+    // 「すべて」は常に先頭に配置
     seriesTagFilterEl.appendChild(makeFilterBtn('all', 'すべて', seriesList.length));
-    tagsList.forEach((tag) => {
-        const count = seriesList.filter((s) => matchesSeriesTag(s, tag.id)).length;
+
+    // タグごとの件数を集計し、件数降順（同数はタグ名順）で並べる（0件は非表示。選択中のみ例外で残す）
+    const sortedTags = tagsList
+        .map((tag) => ({
+            tag,
+            count: seriesList.filter((s) => matchesSeriesTag(s, tag.id)).length,
+        }))
+        .filter(({ tag, count }) => count > 0 || String(currentSeriesTagFilter) === String(tag.id))
+        .sort((a, b) => {
+            if (b.count !== a.count) return b.count - a.count;
+            return jaCollator.compare(a.tag.name, b.tag.name);
+        });
+
+    sortedTags.forEach(({ tag, count }) => {
         seriesTagFilterEl.appendChild(makeFilterBtn(tag.id, tag.name, count));
     });
+
+    // 「タグなし」も0件なら非表示（選択中のみ例外で残す）
     const untaggedCount = seriesList.filter((s) => matchesSeriesTag(s, 'untagged')).length;
-    seriesTagFilterEl.appendChild(makeFilterBtn('untagged', 'タグなし', untaggedCount));
+    if (untaggedCount > 0 || currentSeriesTagFilter === 'untagged') {
+        seriesTagFilterEl.appendChild(makeFilterBtn('untagged', 'タグなし', untaggedCount));
+    }
 }
 
 // シリーズ配列を現在の並び替え条件でソートする
@@ -545,7 +643,7 @@ function sortSeries(list) {
     });
 }
 
-// シリーズ一覧の1行要素を生成する
+// シリーズ一覧の1行要素を生成する（左列に情報＋タグ、右列に大きめ書影）
 function createSeriesItem(series) {
     const earliestBook = getEarliestVolumeBook(series.id);
 
@@ -563,22 +661,19 @@ function createSeriesItem(series) {
     statusMetaEl.textContent = `${getSeriesVolumeSummary(series.id)}、${completedLabel}`;
     mainInfoDiv.appendChild(statusMetaEl);
 
-    const memoEl = document.createElement('div');
-    memoEl.className = 'series-memo-line';
-    memoEl.textContent = series.memo || '';
-    mainInfoDiv.appendChild(memoEl);
+    if (series.memo) {
+        const memoEl = document.createElement('div');
+        memoEl.className = 'series-memo-line';
+        memoEl.textContent = series.memo;
+        mainInfoDiv.appendChild(memoEl);
+    }
 
-    const coverEl = createCoverElement(
-        earliestBook?.cover_url,
-        `${series.name} ${earliestBook?.volume ?? ''}巻`,
-        'series-cover series-right-cover'
-    );
-
-    const tagsRow = document.createElement('div');
-    tagsRow.className = 'series-tags-row';
     const tagIds = seriesTagMap.get(series.id) || [];
     if (tagIds.length > 0) {
+        const tagsRow = document.createElement('div');
+        tagsRow.className = 'series-tags-row';
         const tagById = new Map(tagsList.map((t) => [t.id, t.name]));
+
         tagIds.forEach((id) => {
             const label = tagById.get(id);
             if (!label) return;
@@ -587,7 +682,17 @@ function createSeriesItem(series) {
             chip.textContent = label;
             tagsRow.appendChild(chip);
         });
+
+        if (tagsRow.childElementCount > 0) {
+            mainInfoDiv.appendChild(tagsRow);
+        }
     }
+
+    const coverEl = createCoverElement(
+        earliestBook?.cover_url,
+        `${series.name} ${earliestBook?.volume ?? ''}巻`,
+        'series-cover series-right-cover'
+    );
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -595,12 +700,12 @@ function createSeriesItem(series) {
     button.dataset.id = series.id;
     button.appendChild(mainInfoDiv);
     button.appendChild(coverEl);
-    button.appendChild(tagsRow);
 
     const li = document.createElement('li');
     li.appendChild(button);
     return li;
 }
+
 
 // シリーズ一覧画面を描画する
 function renderSeriesList() {
@@ -1203,6 +1308,7 @@ const entriesListEl = document.getElementById('entries-list');
 const entriesEmptyEl = document.getElementById('entries-empty');
 const entryAcquisitionFilterEl = document.getElementById('entry-acquisition-filter');
 const entryCategoryFilterEl = document.getElementById('entry-category-filter');
+const entryRatingFilterEl = document.getElementById('entry-rating-filter');
 const entrySortKeyEl = document.getElementById('entry-sort-key');
 const entrySortOrderBtn = document.getElementById('entry-sort-order');
 
@@ -1215,7 +1321,8 @@ const bookSortOrderBtn = document.getElementById('book-sort-order');
 
 let currentAcquisitionFilter = 'all';
 let currentCategoryFilter = 'all';
-let currentEntrySort = loadSortState(ENTRY_SORT_STORAGE_KEY, ['created_at', 'title', 'author', 'release_date']);
+let currentRatingFilter = 'all';
+let currentEntrySort = loadSortState(ENTRY_SORT_STORAGE_KEY, ['created_at', 'rating', 'title', 'author', 'release_date']);
 
 let currentBookCategoryFilter = 'all';
 let currentBookSeriesFilter = 'all';
@@ -1237,6 +1344,11 @@ async function loadEntries() {
             progress,
             rating,
             storage_location,
+            purchase_date,
+            purchase_price,
+            purchase_store,
+            started_at,
+            finished_at,
             memo,
             books (
                 id,
@@ -1288,6 +1400,12 @@ function matchesAcquisition(entry, acquisitionFilter) {
     if (acquisitionFilter === 'all') return true;
     return entry.acquisition === acquisitionFilter;
 }
+function matchesRating(entry, ratingFilter) {
+    if (ratingFilter === 'all') return true;
+    const hasRating = entry.rating !== null && entry.rating !== undefined && entry.rating !== '';
+    if (ratingFilter === 'unrated') return !hasRating;
+    return hasRating && String(Number(entry.rating)) === String(ratingFilter);
+}
 
 function matchesBookSeries(book, seriesFilter) {
     if (seriesFilter === 'all') return true;
@@ -1297,18 +1415,28 @@ function matchesBookSeries(book, seriesFilter) {
 
 // 本棚一覧のフィルター件数を更新する
 function updateEntryFilterCounts() {
-    const baseByCategory = entriesList.filter((entry) =>
+    const baseByCatAndRating = entriesList.filter((entry) =>
         matchesCategoryValue(entry.books?.category, currentCategoryFilter)
+        && matchesRating(entry, currentRatingFilter)
     );
-    updateFilterCounts(entryAcquisitionFilterEl, 'data-acquisition', baseByCategory, (acq, list) =>
+    updateFilterCounts(entryAcquisitionFilterEl, 'data-acquisition', baseByCatAndRating, (acq, list) =>
         acq === 'all' ? list.length : list.filter((e) => e.acquisition === acq).length
     );
 
-    const baseByAcquisition = entriesList.filter((entry) =>
+    const baseByAcqAndRating = entriesList.filter((entry) =>
         matchesAcquisition(entry, currentAcquisitionFilter)
+        && matchesRating(entry, currentRatingFilter)
     );
-    updateFilterCounts(entryCategoryFilterEl, 'data-category', baseByAcquisition, (cat, list) =>
+    updateFilterCounts(entryCategoryFilterEl, 'data-category', baseByAcqAndRating, (cat, list) =>
         list.filter((e) => matchesCategoryValue(e.books?.category, cat)).length
+    );
+
+    const baseByAcqAndCat = entriesList.filter((entry) =>
+        matchesAcquisition(entry, currentAcquisitionFilter)
+        && matchesCategoryValue(entry.books?.category, currentCategoryFilter)
+    );
+    updateFilterCounts(entryRatingFilterEl, 'data-rating', baseByAcqAndCat, (ratingVal, list) =>
+        list.filter((e) => matchesRating(e, ratingVal)).length
     );
 }
 
@@ -1333,6 +1461,15 @@ function sortEntries(list) {
     const dir = order === 'asc' ? 1 : -1;
     return [...list].sort((a, b) => {
         if (key === 'created_at') return compareNullableString(a.created_at, b.created_at, dir);
+        if (key === 'rating') {
+            const aNum = a.rating === null || a.rating === undefined || a.rating === '' ? null : Number(a.rating);
+            const bNum = b.rating === null || b.rating === undefined || b.rating === '' ? null : Number(b.rating);
+            if (aNum === null && bNum === null) return 0;
+            if (aNum === null) return 1;
+            if (bNum === null) return -1;
+            if (aNum !== bNum) return (aNum - bNum) * dir;
+            return compareNullableString(a.books?.title, b.books?.title, 1);
+        }
         return compareBookRecords(a.books || {}, b.books || {}, key, order);
     });
 }
@@ -1347,7 +1484,7 @@ function sortBooks(list) {
     });
 }
 
-// 本棚カードのDOM要素を生成する
+// 本棚カードのDOM要素を生成する（所持状態・種類・評価を横並び表示）
 function createEntryItem(entry) {
     const book = entry.books || {};
 
@@ -1365,11 +1502,22 @@ function createEntryItem(entry) {
     titleSpan.textContent = book.title || 'タイトル不明';
     infoDiv.appendChild(titleSpan);
 
-    const metaText = [entry.progress, entry.storage_location].filter(Boolean).join(' / ');
-    if (metaText) {
+    const statusLine = document.createElement('span');
+    statusLine.className = 'entry-meta';
+    const acquisitionLabel = entry.acquisition || '未分類';
+    const categoryLabel = book.category || 'その他';
+    const ratingLabel =
+        entry.rating !== null && entry.rating !== undefined && entry.rating !== ''
+            ? `★${Number(entry.rating)}`
+            : '評価なし';
+    statusLine.textContent = `${acquisitionLabel} / ${categoryLabel} / ${ratingLabel}`;
+    infoDiv.appendChild(statusLine);
+
+    const subMetaText = [entry.progress, entry.storage_location].filter(Boolean).join(' / ');
+    if (subMetaText) {
         const metaSpan = document.createElement('span');
         metaSpan.className = 'entry-meta';
-        metaSpan.textContent = metaText;
+        metaSpan.textContent = subMetaText;
         infoDiv.appendChild(metaSpan);
     }
 
@@ -1416,6 +1564,7 @@ function renderEntriesList() {
     const filtered = entriesList.filter((entry) =>
         matchesAcquisition(entry, currentAcquisitionFilter)
         && matchesCategoryValue(entry.books?.category, currentCategoryFilter)
+        && matchesRating(entry, currentRatingFilter)
     );
     const sorted = sortEntries(filtered);
 
@@ -1460,6 +1609,7 @@ shelfSubTabsEl?.addEventListener('click', (e) => {
     setShelfSubTab(btn.dataset.shelfTab);
 });
 
+
 entryAcquisitionFilterEl?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-acquisition]');
     if (!btn) return;
@@ -1480,9 +1630,19 @@ entryCategoryFilterEl?.addEventListener('click', (e) => {
     renderEntriesList();
 });
 
+entryRatingFilterEl?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-rating]');
+    if (!btn) return;
+    currentRatingFilter = btn.dataset.rating || 'all';
+    entryRatingFilterEl.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.rating === currentRatingFilter);
+    });
+    renderEntriesList();
+});
+
 entrySortKeyEl?.addEventListener('change', () => {
     const key = entrySortKeyEl.value;
-    currentEntrySort = { key, order: DEFAULT_ORDER_BY_KEY[key] || 'asc' };
+    currentEntrySort = { key, order: DEFAULT_ORDER_BY_KEY[key] || 'desc' };
     saveSortState(ENTRY_SORT_STORAGE_KEY, currentEntrySort);
     updateSortControls(entrySortKeyEl, entrySortOrderBtn, currentEntrySort);
     renderEntriesList();
@@ -1588,6 +1748,22 @@ function renderEditBookCoverPreview(url, title) {
     editBookCoverPreviewEl.appendChild(createCoverElement(url, title, ''));
 }
 
+const addOwnedEntryBtnEl = document.getElementById('add-owned-entry-btn');
+const addOwnedEntryStatusEl = document.getElementById('add-owned-entry-status');
+
+// 選択中の本に対する「所持」本棚データの状態をボタンと文言に反映する
+function syncAddOwnedEntryButton(bookId) {
+    if (!addOwnedEntryBtnEl) return;
+    const alreadyOwned = entriesList.some(
+        (entry) => entry.book_id === bookId && entry.acquisition === '所持'
+    );
+    addOwnedEntryBtnEl.disabled = alreadyOwned;
+    addOwnedEntryBtnEl.textContent = alreadyOwned ? '所持として追加済み' : '所持として本棚に追加';
+    if (addOwnedEntryStatusEl && alreadyOwned) {
+        addOwnedEntryStatusEl.textContent = 'すでに「所持」として本棚に登録されています';
+    }
+}
+
 // 本データ編集モーダルを開く
 function openEditBookModal(bookId) {
     const book = booksList.find((b) => b.id === bookId);
@@ -1596,6 +1772,7 @@ function openEditBookModal(bookId) {
     currentEditingBook = book;
     if (editBookMessageEl) editBookMessageEl.textContent = '';
     if (refetchCoverStatusEl) refetchCoverStatusEl.textContent = '';
+    if (addOwnedEntryStatusEl) addOwnedEntryStatusEl.textContent = '';
 
     document.getElementById('edit-book-id').value = book.id;
     document.getElementById('edit-book-isbn-display').textContent = book.isbn || '-';
@@ -1615,8 +1792,49 @@ function openEditBookModal(bookId) {
 
     if (editBookCoverUrlEl) editBookCoverUrlEl.value = book.cover_url ?? '';
     renderEditBookCoverPreview(book.cover_url ?? '', book.title);
+    syncAddOwnedEntryButton(book.id);
     openModalSafely(editBookModalEl);
 }
+
+addOwnedEntryBtnEl?.addEventListener('click', async () => {
+    if (!currentEditingBook) return;
+    if (addOwnedEntryStatusEl) addOwnedEntryStatusEl.textContent = '';
+
+    const alreadyOwned = entriesList.some(
+        (entry) => entry.book_id === currentEditingBook.id && entry.acquisition === '所持'
+    );
+    if (alreadyOwned) {
+        syncAddOwnedEntryButton(currentEditingBook.id);
+        showToast('すでに「所持」として本棚にあります');
+        return;
+    }
+
+    addOwnedEntryBtnEl.disabled = true;
+    addOwnedEntryBtnEl.textContent = '追加中…';
+
+    try {
+        const { error } = await sb.from('entries').insert({
+            book_id: currentEditingBook.id,
+            acquisition: '所持',
+            purchase_date: todayInJapan(),
+        });
+
+        if (error) {
+            console.error(error);
+            showError(addOwnedEntryStatusEl, '本棚への追加に失敗しました', error);
+            showToast('⚠️ エラー：本棚への追加に失敗しました', 'warning');
+            syncAddOwnedEntryButton(currentEditingBook.id);
+            return;
+        }
+
+        await loadEntries();
+        syncAddOwnedEntryButton(currentEditingBook.id);
+        if (addOwnedEntryStatusEl) addOwnedEntryStatusEl.textContent = '「所持」として本棚に追加しました';
+        showToast('✅ 本棚に「所持」として追加しました');
+    } finally {
+        syncAddOwnedEntryButton(currentEditingBook.id);
+    }
+});
 
 // 表紙候補画像のサイズと縦横比を検査する
 function inspectCoverCandidate(url, timeoutMs = 7000) {
@@ -1747,6 +1965,22 @@ editBookFormEl?.addEventListener('submit', async (e) => {
     }
 });
 
+
+const toggleEntryExtraBtnEl = document.getElementById('toggle-entry-extra-btn');
+const editEntryExtraFieldsEl = document.getElementById('edit-entry-extra-fields');
+
+function setEntryExtraExpanded(expanded) {
+    if (!toggleEntryExtraBtnEl || !editEntryExtraFieldsEl) return;
+    editEntryExtraFieldsEl.hidden = !expanded;
+    toggleEntryExtraBtnEl.setAttribute('aria-expanded', String(expanded));
+    toggleEntryExtraBtnEl.textContent = expanded ? '追加編集項目を閉じる' : '追加編集項目を表示';
+}
+
+toggleEntryExtraBtnEl?.addEventListener('click', () => {
+    const nextExpanded = editEntryExtraFieldsEl?.hidden ?? true;
+    setEntryExtraExpanded(nextExpanded);
+});
+
 // 本棚データ編集モーダルを開く
 function openEditEntryModal(entry) {
     if (!entry || !editEntryModalEl) return;
@@ -1756,6 +1990,7 @@ function openEditEntryModal(entry) {
     if (bookTitleEl) bookTitleEl.textContent = entry.books?.title ?? '';
 
     document.getElementById('edit-entry-id').value = entry.id;
+
     const currentAcquisition = entry.acquisition || '未分類';
     document.querySelectorAll('input[name="edit-entry-acquisition-choice"]').forEach((radio) => {
         radio.checked = radio.value === currentAcquisition;
@@ -1767,10 +2002,29 @@ function openEditEntryModal(entry) {
         radio.checked = radio.value === currentProgress;
     });
 
+    const currentRating = entry.rating === null || entry.rating === undefined ? '' : String(entry.rating);
+    document.querySelectorAll('input[name="edit-entry-rating-choice"]').forEach((radio) => {
+        radio.checked = radio.value === currentRating;
+    });
+
     document.getElementById('edit-entry-location').value = entry.storage_location ?? '';
     document.getElementById('edit-entry-memo').value = entry.memo ?? '';
-    if (editEntryMessageEl) editEntryMessageEl.textContent = '';
 
+    const purchaseDateEl = document.getElementById('edit-entry-purchase-date');
+    const purchasePriceEl = document.getElementById('edit-entry-purchase-price');
+    const purchaseStoreEl = document.getElementById('edit-entry-purchase-store');
+    const startedAtEl = document.getElementById('edit-entry-started-at');
+    const finishedAtEl = document.getElementById('edit-entry-finished-at');
+
+    if (purchaseDateEl) purchaseDateEl.value = entry.purchase_date ?? '';
+    if (purchasePriceEl) purchasePriceEl.value = entry.purchase_price ?? '';
+    if (purchaseStoreEl) purchaseStoreEl.value = entry.purchase_store ?? '';
+    if (startedAtEl) startedAtEl.value = entry.started_at ?? '';
+    if (finishedAtEl) finishedAtEl.value = entry.finished_at ?? '';
+
+    setEntryExtraExpanded(false);
+
+    if (editEntryMessageEl) editEntryMessageEl.textContent = '';
     openModalSafely(editEntryModalEl);
 }
 
@@ -1804,11 +2058,41 @@ editEntryFormEl?.addEventListener('submit', async (e) => {
         return;
     }
 
+    const ratingRaw =
+        document.querySelector('input[name="edit-entry-rating-choice"]:checked')?.value ?? '';
+    const rating = ratingRaw === '' ? null : Number(ratingRaw);
+
     const storage_location = document.getElementById('edit-entry-location').value.trim() || null;
     const memo = document.getElementById('edit-entry-memo').value.trim() || null;
 
-    const updatePayload = { acquisition, signed, progress, storage_location, memo };
-    if (progress === '読了') updatePayload.finished_at = todayInJapan();
+    const purchase_date = document.getElementById('edit-entry-purchase-date')?.value || null;
+    const purchasePriceRaw = document.getElementById('edit-entry-purchase-price')?.value.trim() ?? '';
+    const purchase_price = purchasePriceRaw === '' ? null : Number(purchasePriceRaw);
+    if (purchase_price !== null && (!Number.isInteger(purchase_price) || purchase_price < 0)) {
+        showError(editEntryMessageEl, '購入価格は0以上の整数で入力してください');
+        return;
+    }
+
+    const purchase_store = document.getElementById('edit-entry-purchase-store')?.value.trim() || null;
+    const started_at = document.getElementById('edit-entry-started-at')?.value || null;
+    let finished_at = document.getElementById('edit-entry-finished-at')?.value || null;
+    if (progress === '読了' && !finished_at) {
+        finished_at = todayInJapan();
+    }
+
+    const updatePayload = {
+        acquisition,
+        signed,
+        progress,
+        rating,
+        storage_location,
+        memo,
+        purchase_date,
+        purchase_price,
+        purchase_store,
+        started_at,
+        finished_at,
+    };
 
     const { error } = await sb.from('entries').update(updatePayload).eq('id', id);
 
@@ -1822,6 +2106,7 @@ editEntryFormEl?.addEventListener('submit', async (e) => {
         showToast('✅ 正常：本棚情報を更新しました');
     }
 });
+
 
 // タグ・シリーズタグの取得と同期
 async function loadTagsAndSeriesTags() {
@@ -2136,4 +2421,54 @@ deleteTagBtnEl?.addEventListener('click', async () => {
     } finally {
         deleteTagBtnEl.disabled = false;
     }
+});
+
+
+const THEME_STORAGE_KEY = 'bookshelf_theme_mode_v1';
+const themeToggleBtnEl = document.getElementById('theme-toggle-btn');
+
+function getPreferredTheme() {
+    try {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved === 'dark' || saved === 'light') {
+            return saved;
+        }
+    } catch {
+        // 保存制限時は無視
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+    }
+    return 'light';
+}
+
+function updateThemeButtonLabel(theme) {
+    if (!themeToggleBtnEl) return;
+    const isDark = theme === 'dark';
+    themeToggleBtnEl.textContent = isDark ? '☀️ ダークモード：ON' : '🌙 ダークモード：OFF';
+    themeToggleBtnEl.setAttribute('aria-pressed', String(isDark));
+}
+
+function applyTheme(theme, { notify = false } = {}) {
+    const normalized = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', normalized);
+    try {
+        localStorage.setItem(THEME_STORAGE_KEY, normalized);
+    } catch {
+        // 保存制限時は無視
+    }
+    updateThemeButtonLabel(normalized);
+
+    if (notify && typeof showToast === 'function') {
+        showToast(normalized === 'dark' ? '🌙 ダークモードに切り替えました' : '☀️ ライトモードに切り替えました');
+    }
+}
+
+// 初期テーマ適用
+applyTheme(getPreferredTheme());
+
+themeToggleBtnEl?.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next, { notify: true });
 });

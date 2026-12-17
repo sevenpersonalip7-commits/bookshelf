@@ -41,11 +41,16 @@
                 <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button>
                 <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button>
                 <button type="button" class="open-modal-btn" data-modal-target="edit-tags-modal">タグ編集</button>
+                <button type="button" id="theme-toggle-btn" class="secondary-btn">🌙 ダークモード：OFF</button>
             </div>
             <div class="menu-bottom-area">
                 <footer class="app-footer">
                     <button type="button" id="refresh-btn">最新に更新</button>
                     <small id="app-version"></small>
+                    <div id="update-changelog" class="update-changelog" hidden>
+                        <div class="update-changelog-meta" id="update-changelog-meta"></div>
+                        <p class="update-changelog-note" id="update-changelog-note"></p>
+                    </div>
                 </footer>
                 <button type="button" id="logout-button">ログアウト</button>
             </div>
@@ -157,67 +162,88 @@
                 <button type="button" data-shelf-tab="books">本</button>
             </div>
 
-            <!-- サブ画面①：本棚 -->
-            <div id="shelf-entries-panel">
-                <section id="entries-section">
-                    <div id="entry-acquisition-filter" class="filter-bar" role="group" aria-label="所持状態で絞り込み">
-                        <button type="button" data-acquisition="all" class="active">
-                            <span class="label">すべて</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-acquisition="所持">
-                            <span class="label">所持</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-acquisition="欲しい">
-                            <span class="label">欲しい</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-acquisition="注文中">
-                            <span class="label">注文中</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-acquisition="保存">
-                            <span class="label">保存</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-acquisition="未分類">
-                            <span class="label">未分類</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-acquisition="売却">
-                            <span class="label">売却</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-acquisition="処分">
-                            <span class="label">処分</span> <span class="count">(0)</span>
-                        </button>
-                    </div>
+<!-- サブ画面①：本棚 -->
+            <div id="shelf-entries-panel" class="shelf-subpanel">
+                <div id="entry-acquisition-filter" class="filter-bar" role="group" aria-label="所持状態で絞り込み">
+                    <button type="button" data-acquisition="all" class="active">
+                        <span class="label">すべて</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-acquisition="所持">
+                        <span class="label">所持</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-acquisition="欲しい">
+                        <span class="label">欲しい</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-acquisition="注文中">
+                        <span class="label">注文中</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-acquisition="保存">
+                        <span class="label">保存</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-acquisition="売却">
+                        <span class="label">売却</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-acquisition="処分">
+                        <span class="label">処分</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-acquisition="未分類">
+                        <span class="label">未分類</span><span class="count">(0)</span>
+                    </button>
+                </div>
 
-                    <div id="entry-category-filter" class="filter-bar" role="group" aria-label="分類で絞り込み">
-                        <button type="button" data-category="all" class="active">
-                            <span class="label">すべて</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-category="小説">
-                            <span class="label">小説</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-category="漫画">
-                            <span class="label">漫画</span> <span class="count">(0)</span>
-                        </button>
-                        <button type="button" data-category="その他">
-                            <span class="label">その他</span> <span class="count">(0)</span>
-                        </button>
-                    </div>
+                <div id="entry-category-filter" class="filter-bar" role="group" aria-label="種類で絞り込み">
+                    <button type="button" data-category="all" class="active">
+                        <span class="label">すべて</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-category="漫画">
+                        <span class="label">漫画</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-category="小説">
+                        <span class="label">小説</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-category="その他">
+                        <span class="label">その他</span><span class="count">(0)</span>
+                    </button>
+                </div>
 
-                    <div class="sort-bar">
-                        <label for="entry-sort-key" class="sort-label">並び替え</label>
-                        <select id="entry-sort-key" aria-label="並び替え項目">
-                            <option value="created_at">登録日順</option>
-                            <option value="title">タイトル順</option>
-                            <option value="author">著者名順</option>
-                            <option value="release_date">発売日順</option>
-                        </select>
-                        <button type="button" id="entry-sort-order" class="sort-order-btn" aria-label="並び順の昇順・降順を切り替え">
-                            ↓ 新しい順
-                        </button>
-                    </div>
+                <div id="entry-rating-filter" class="filter-bar" role="group" aria-label="評価で絞り込み">
+                    <button type="button" data-rating="all" class="active">
+                        <span class="label">すべて</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-rating="5">
+                        <span class="label">★5</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-rating="4">
+                        <span class="label">★4</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-rating="3">
+                        <span class="label">★3</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-rating="2">
+                        <span class="label">★2</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-rating="1">
+                        <span class="label">★1</span><span class="count">(0)</span>
+                    </button>
+                    <button type="button" data-rating="unrated">
+                        <span class="label">未設定</span><span class="count">(0)</span>
+                    </button>
+                </div>
 
-                    <p id="entries-empty" hidden>まだ本棚に本がありません</p>
-                    <ul id="entries-list" class="entries-list"></ul>
-                </section>
+                <div class="sort-bar">
+                    <label for="entry-sort-key">並び替え</label>
+                    <select id="entry-sort-key">
+                        <option value="created_at">登録順</option>
+                        <option value="rating">評価</option>
+                        <option value="title">タイトル</option>
+                        <option value="author">著者</option>
+                        <option value="release_date">発売日</option>
+                    </select>
+                    <button type="button" id="entry-sort-order" class="sort-order-btn" aria-label="昇順・降順を切り替え">↓ 新しい順</button>
+                </div>
+
+                <ul id="entries-list" class="entries-list"></ul>
+                <p id="entries-empty" hidden>本棚にデータがありません</p>
             </div>
 
             <!-- サブ画面②：本 -->
@@ -277,7 +303,7 @@
         </nav>
     </main>
 
-    <!-- 本データ編集モーダル -->
+<!-- 本データ編集モーダル -->
     <dialog id="edit-book-modal">
         <h2 tabindex="-1" autofocus>本データの編集</h2>
         <form id="edit-book-form">
@@ -286,6 +312,11 @@
             <div class="book-readonly-meta">
                 <span>ISBN：</span>
                 <strong id="edit-book-isbn-display">-</strong>
+            </div>
+
+            <div class="book-entry-quick-add">
+                <button type="button" id="add-owned-entry-btn" class="secondary-btn">所持として本棚に追加</button>
+                <p id="add-owned-entry-status" class="help-text"></p>
             </div>
 
             <label for="edit-book-title">タイトル</label>
@@ -404,7 +435,7 @@
         </form>
     </dialog>
 
-    <!-- 本棚データ編集モーダル -->
+<!-- 本棚データ編集モーダル -->
     <dialog id="edit-entry-modal">
         <h2 tabindex="-1" autofocus>本棚の記録を編集</h2>
         <p id="edit-entry-book-title" class="modal-book-title"></p>
@@ -441,11 +472,44 @@
                 </div>
             </fieldset>
 
+            <fieldset class="rating-fieldset">
+                <legend>評価</legend>
+                <div class="rating-choices">
+                    <label><input type="radio" name="edit-entry-rating-choice" value=""><span>未設定</span></label>
+                    <label><input type="radio" name="edit-entry-rating-choice" value="1"><span>★1</span></label>
+                    <label><input type="radio" name="edit-entry-rating-choice" value="2"><span>★2</span></label>
+                    <label><input type="radio" name="edit-entry-rating-choice" value="3"><span>★3</span></label>
+                    <label><input type="radio" name="edit-entry-rating-choice" value="4"><span>★4</span></label>
+                    <label><input type="radio" name="edit-entry-rating-choice" value="5"><span>★5</span></label>
+                </div>
+            </fieldset>
+
             <label for="edit-entry-location">置き場所</label>
             <input type="text" id="edit-entry-location" placeholder="例：本棚A、電子">
 
             <label for="edit-entry-memo">メモ</label>
             <input type="text" id="edit-entry-memo" placeholder="任意">
+
+            <button type="button" id="toggle-entry-extra-btn" class="secondary-btn" aria-expanded="false" aria-controls="edit-entry-extra-fields">
+                追加編集項目を表示
+            </button>
+
+            <div id="edit-entry-extra-fields" class="entry-extra-fields" hidden>
+                <label for="edit-entry-purchase-date">購入日</label>
+                <input type="date" id="edit-entry-purchase-date">
+
+                <label for="edit-entry-purchase-price">購入価格（円）</label>
+                <input type="number" id="edit-entry-purchase-price" step="1" min="0" inputmode="numeric" placeholder="任意">
+
+                <label for="edit-entry-purchase-store">購入店舗</label>
+                <input type="text" id="edit-entry-purchase-store" placeholder="任意">
+
+                <label for="edit-entry-started-at">読み始め日</label>
+                <input type="date" id="edit-entry-started-at">
+
+                <label for="edit-entry-finished-at">読み終え日</label>
+                <input type="date" id="edit-entry-finished-at">
+            </div>
 
             <div class="error-message" id="edit-entry-message"></div>
             <div class="modal-actions">
