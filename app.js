@@ -1224,14 +1224,57 @@ async function findCoverUrl(isbn) {
     return hit ? hit.url : null;
 }
 
+let selectedAssistSeriesId = null;
+
 function clearBookPreview() {
     bookDraft = null;
+    selectedAssistSeriesId = null;
     if (bookPreviewEl) bookPreviewEl.hidden = true;
     if (bookRegisterFormEl) bookRegisterFormEl.hidden = true;
+
+    const assistBoxEl = document.getElementById('series-assist-box');
+    const volBadgeEl = document.getElementById('extracted-volume-badge');
+    const candidatesAreaEl = document.getElementById('series-candidates-area');
+    const candidateListEl = document.getElementById('series-candidate-list');
+    const newAreaEl = document.getElementById('series-new-area');
+    const newSeriesInputEl = document.getElementById('new-series-title-input');
+
+    if (assistBoxEl) assistBoxEl.hidden = true;
+    if (volBadgeEl) {
+        volBadgeEl.textContent = '';
+        volBadgeEl.hidden = true;
+    }
+    if (candidatesAreaEl) candidatesAreaEl.hidden = true;
+    if (candidateListEl) candidateListEl.replaceChildren();
+    if (newAreaEl) newAreaEl.hidden = true;
+    if (newSeriesInputEl) newSeriesInputEl.value = '';
 }
+
+
+function setSelectedAssistSeries(series, detectedVol) {
+    selectedAssistSeriesId = series?.id ?? null;
+    if (bookDraft) {
+        bookDraft.series_id = selectedAssistSeriesId;
+        if (detectedVol && !bookDraft.volume) {
+            bookDraft.volume = detectedVol;
+        }
+    }
+    const candidateListEl = document.getElementById('series-candidate-list');
+    candidateListEl?.querySelectorAll('button').forEach((btn) => {
+        const isMatched = btn.dataset.seriesId === String(selectedAssistSeriesId);
+        btn.classList.toggle('active', isMatched);
+    });
+
+    if (series) {
+        showToast(`シリーズ「${series.name}」を選択しました`);
+    }
+}
+
 
 function renderBookPreview(book) {
     if (!bookPreviewEl || !bookRegisterFormEl) return;
+
+    selectedAssistSeriesId = null;
 
     document.getElementById('preview-title').textContent = book.title ?? '';
     document.getElementById('preview-author').textContent = book.author ? `著者：${book.author}` : '';
@@ -1250,6 +1293,8 @@ function renderBookPreview(book) {
 
     bookPreviewEl.hidden = false;
     bookRegisterFormEl.hidden = false;
+
+    assistBookRegistration(book);
 }
 
 let isSearchingIsbn = false;
@@ -1282,6 +1327,58 @@ function onIsbnRead(isbn) {
     isbnSearchFormEl?.requestSubmit();
 }
 
+isbnSearchFormEl?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (isSearchingIsbn) return;
+
+    const isbnInputEl = document.getElementById('isbn-input');
+    const rawInput = isbnInputEl?.value ?? '';
+    clearBookPreview();
+    if (addBookMessageEl) addBookMessageEl.textContent = '';
+
+    const { isbn, error } = validateIsbn(rawInput);
+    if (error) {
+        showError(addBookMessageEl, error);
+        return;
+    }
+
+    isSearchingIsbn = true;
+    const submitBtn = isbnSearchFormEl.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    if (addBookMessageEl) addBookMessageEl.textContent = '書誌情報・表紙を検索中…';
+    const stopProgressNotice = startSearchProgressNotice();
+
+    try {
+        const fetched = await fetchBook(isbn);
+        if (!fetched) {
+            showError(addBookMessageEl, '該当する書誌情報が見つかりませんでした');
+            return;
+        }
+
+        const resolvedCoverUrl = fetched.coverUrl || (await findCoverUrl(fetched.isbn || isbn));
+        bookDraft = {
+            ...fetched,
+            isbn: fetched.isbn || isbn,
+            coverUrl: resolvedCoverUrl,
+            volume: extractVolumeFromTitle(fetched.title),
+            series_id: null,
+        };
+
+        if (addBookMessageEl) addBookMessageEl.textContent = '';
+        renderBookPreview(bookDraft);
+    } catch (err) {
+        console.error(err);
+        showError(addBookMessageEl, '書誌情報の取得に失敗しました', err);
+    } finally {
+        stopProgressNotice();
+        isSearchingIsbn = false;
+        if (submitBtn) submitBtn.disabled = false;
+        if (scanStatusEl && currentBookMode === 'camera') {
+            scanStatusEl.textContent = 'バーコードの上の段を、白い枠に入れてください';
+        }
+    }
+});
+
 function setBookMode(mode) {
     currentBookMode = mode;
     clearBookPreview();
@@ -1294,16 +1391,17 @@ function setBookMode(mode) {
     });
 
     if (mode !== 'camera') {
+        clearScanTimers();
         stopCamera();
         return;
     }
 
     startScanWatchdog();
-    startSearchProgressNotice()
 
     scanStatusEl.textContent = 'バーコードの上の段を、白い枠に入れてください';
     startCamera(onIsbnRead).catch((err) => {
         console.error(err);
+        clearScanTimers();
         showError(scanStatusEl, 'カメラを起動できません。ISBN入力を使ってください', err);
     });
 }
@@ -1322,55 +1420,282 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
-isbnSearchFormEl?.addEventListener('submit', async (e) => {
+bookRegisterFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (isSearchingIsbn) return;
+    if (!bookDraft) return;
 
-    clearScanTimers();
-    clearBookPreview();
-    if (addBookMessageEl) addBookMessageEl.textContent = '';
-
-    const inputEl = document.getElementById('isbn-input');
-    const { isbn, error } = validateIsbn(inputEl?.value ?? '');
-    if (error) {
-        showError(addBookMessageEl, error);
-        return;
-    }
-
-    isSearchingIsbn = true;
-    const stopSearchNotice = startSearchProgressNotice();
-    const submitBtn = isbnSearchFormEl.querySelector('button[type="submit"]');
-    if (submitBtn) submitBtn.disabled = true;
-    if (addBookMessageEl) addBookMessageEl.textContent = '書誌情報・表紙を検索中…';
+    const draft = bookDraft;
+    const messageEl = document.getElementById('register-book-message');
+    const button = e.submitter;
+    messageEl.textContent = '';
+    button.disabled = true;
 
     try {
-        const book = await fetchBook(isbn);
-        if (!book) {
-            showError(addBookMessageEl, 'このISBNは、見つかりませんでした');
+        const volumeValue = draft.volume ?? extractVolumeFromTitle(draft.title) ?? null;
+        const seriesIdValue = selectedAssistSeriesId ?? draft.series_id ?? null;
+
+        const { data: book, error: bookError } = await sb.from('books').insert({
+            isbn: draft.isbn,
+            title: draft.title,
+            author: draft.author,
+            publisher: draft.publisher,
+            release_date: draft.releaseDate,
+            cover_url: draft.coverUrl,
+            volume: volumeValue,
+            series_id: seriesIdValue,
+            category: bookRegisterFormEl.querySelector('input[name="book-category"]:checked').value,
+            source: draft.source,
+        }).select('id').single();
+
+        if (bookError) {
+            console.error(bookError);
+            const msg = bookError.code === '23505' ? 'この本は登録済みです' : '本の登録に失敗しました';
+            showError(messageEl, msg, bookError);
             return;
         }
 
-        if (!book.coverUrl) {
-            book.coverUrl = await findCoverUrl(isbn);
+        const { error: entryError } = await sb.from('entries').insert({
+            book_id: book.id,
+            acquisition: '所持',
+            purchase_date: todayInJapan(),
+        });
+
+        if (entryError) {
+            console.error(entryError);
+            await sb.from('books').delete().eq('id', book.id);
+            showError(messageEl, '登録に失敗しました', entryError);
+            return;
         }
 
-        if (addBookMessageEl) {
-            addBookMessageEl.textContent = book.coverUrl
-                ? ''
-                : '表紙画像が見つからなかったため、NO IMAGEで表示します';
-        }
-
-        bookDraft = book;
-        renderBookPreview(book);
-    } catch (err) {
-        console.error(err);
-        showError(addBookMessageEl, '通信に失敗しました', err);
+        clearBookPreview();
+        isbnSearchFormEl.reset();
+        await Promise.all([loadBooks(), loadEntries()]);
+        showToast('✅ 本を登録しました');
     } finally {
-        stopSearchNotice();
-        isSearchingIsbn = false;
-        if (submitBtn) submitBtn.disabled = false;
+        button.disabled = false;
     }
 });
+
+
+// 全角数字・漢数字の簡易変換（1〜99程度まで対応）
+function normalizeNumberToken(raw) {
+  if (!raw) return null;
+  const half = String(raw).replace(/[０-９]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xfee0)
+  ).trim();
+
+  if (/^\d+$/.test(half)) {
+    return Number(half);
+  }
+
+  const kanjiMap = {
+    零: 0, 〇: 0, 一: 1, 壱: 1, 二: 2, 弐: 2, 三: 3, 参: 3,
+    四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9
+  };
+  if (/^[零〇一壱二弐三参四五六七八九十]+$/.test(half)) {
+    if (half === '十') return 10;
+    let total = 0;
+    let current = 0;
+    for (const ch of half) {
+      if (ch === '十') {
+        total += (current || 1) * 10;
+        current = 0;
+      } else {
+        current = kanjiMap[ch] ?? 0;
+      }
+    }
+    return total + current;
+  }
+  return null;
+}
+
+// タイトルから巻数を抽出する
+function extractVolumeFromTitle(title = '') {
+  if (!title) return null;
+
+  const patterns = [
+    /(?:第\s*)([0-9０-９一二三四五六七八九十]+)\s*巻/u,
+    /([0-9０-９一二三四五六七八九十]+)\s*巻(?:\s|$|（|\(|\[|【)/u,
+    /[（(]\s*([0-9０-９]{1,3})\s*[)）]/u,
+    /(?:vol\.?|volume|#)\s*([0-9]{1,3})/i,
+  ];
+
+  for (const re of patterns) {
+    const match = title.match(re);
+    if (match && match[1]) {
+      const num = normalizeNumberToken(match[1]);
+      if (num !== null && num > 0 && num < 1000) {
+        return num;
+      }
+    }
+  }
+  return null;
+}
+
+// 類似検索用にタイトルを正規化する
+function normalizeForSimilarity(str = '') {
+  return String(str)
+    .toLowerCase()
+    .replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/（[^）]*）|\([^)]*\)|\[[^\]]*\]|【[^】]*】/g, ' ')
+    .replace(/第?\s*[0-9一二三四五六七八九十]+\s*巻.*$/u, '')
+    .replace(/(?:vol\.?|volume|#)\s*[0-9]+.*$/i, '')
+    .replace(/[\s ・:：／/\-‐—〜～!！?？、。,.]+/g, '')
+    .trim();
+}
+
+// 2つの文字列の類似度スコア（0〜1）を計算する
+function calcSimilarityScore(queryNorm, targetNorm) {
+  if (!queryNorm || !targetNorm) return 0;
+  if (queryNorm === targetNorm) return 1;
+  if (targetNorm.includes(queryNorm) || queryNorm.includes(targetNorm)) {
+    const minLen = Math.min(queryNorm.length, targetNorm.length);
+    const maxLen = Math.max(queryNorm.length, targetNorm.length);
+    return 0.75 + 0.25 * (minLen / maxLen);
+  }
+
+  // 文字バイグラム（2文字組）のダイス係数
+  const toBigrams = (s) => {
+    const set = new Set();
+    for (let i = 0; i < s.length - 1; i++) {
+      set.add(s.slice(i, i + 2));
+    }
+    return set;
+  };
+  const a = toBigrams(queryNorm);
+  const b = toBigrams(targetNorm);
+  if (a.size === 0 || b.size === 0) return 0;
+
+  let overlap = 0;
+  for (const gram of a) {
+    if (b.has(gram)) overlap += 1;
+  }
+  return (2 * overlap) / (a.size + b.size);
+}
+
+// 既存シリーズ配列から類似候補を抽出する
+function findSimilarSeries(title, seriesArray = [], limit = 5, threshold = 0.35) {
+  const queryNorm = normalizeForSimilarity(title);
+  if (!queryNorm || !Array.isArray(seriesArray)) return [];
+
+  return seriesArray
+    .map((series) => {
+      const name = series.name ?? series.title ?? '';
+      const targetNorm = normalizeForSimilarity(name);
+      const score = calcSimilarityScore(queryNorm, targetNorm);
+      return { series, name, score };
+    })
+    .filter((item) => item.name && item.score >= threshold)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
+}
+
+function assistBookRegistration(book) {
+    const assistBoxEl = document.getElementById('series-assist-box');
+    const volBadgeEl = document.getElementById('extracted-volume-badge');
+    const candidatesAreaEl = document.getElementById('series-candidates-area');
+    const candidateListEl = document.getElementById('series-candidate-list');
+    const newAreaEl = document.getElementById('series-new-area');
+    const newSeriesInputEl = document.getElementById('new-series-title-input');
+    const quickCreateBtnEl = document.getElementById('quick-create-series-btn');
+
+    if (!assistBoxEl || !book) return;
+
+    // 1. 巻数が未設定ならタイトルから推測してセット
+    const rawVol = book.volume;
+    const parsedExistingVol =
+        rawVol !== null && rawVol !== undefined && rawVol !== '' && !Number.isNaN(Number(rawVol))
+            ? Number(rawVol)
+            : null;
+    const detectedVol = parsedExistingVol ?? extractVolumeFromTitle(book.title);
+    book.volume = detectedVol;
+
+    if (volBadgeEl) {
+        if (detectedVol) {
+            volBadgeEl.textContent = `推測巻数：${detectedVol}巻`;
+            volBadgeEl.hidden = false;
+        } else {
+            volBadgeEl.hidden = true;
+        }
+    }
+// 2. 類似シリーズを検索
+    const candidates = findSimilarSeries(book.title, seriesList);
+    assistBoxEl.hidden = false;
+
+    if (candidates.length > 0) {
+        if (newAreaEl) newAreaEl.hidden = true;
+        if (candidatesAreaEl) candidatesAreaEl.hidden = false;
+        if (candidateListEl) {
+            candidateListEl.replaceChildren();
+            candidates.forEach(({ series, name }) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'secondary-btn series-candidate-btn';
+                btn.dataset.seriesId = String(series.id);
+                btn.textContent = `「${name}」に紐づける`;
+                btn.addEventListener('click', () => {
+                    setSelectedAssistSeries(series, detectedVol);
+                });
+                candidateListEl.appendChild(btn);
+            });
+        }
+    } else {
+        // 候補0件：編集可能なテキストボックスにタイトルを丸ごと入れて登録案内
+        if (candidatesAreaEl) candidatesAreaEl.hidden = true;
+        if (newAreaEl) newAreaEl.hidden = false;
+        if (newSeriesInputEl) {
+            newSeriesInputEl.value = book.title ?? '';
+        }
+        if (quickCreateBtnEl) {
+            quickCreateBtnEl.onclick = async () => {
+                const seriesName = (newSeriesInputEl?.value ?? '').trim();
+                if (!seriesName) {
+                    showToast('シリーズ名を入力してください', 'warning');
+                    return;
+                }
+
+                quickCreateBtnEl.disabled = true;
+                const prevText = quickCreateBtnEl.textContent;
+                quickCreateBtnEl.textContent = 'シリーズ登録中…';
+
+                try {
+                    const { data: created, error } = await sb
+                        .from('series')
+                        .insert({ name: seriesName, memo: '', is_completed: false })
+                        .select('id, name, memo, is_completed, created_at')
+                        .single();
+
+                    if (error) {
+                        console.error(error);
+                        const msg = error.code === '23505'
+                            ? 'このシリーズはすでに登録されています'
+                            : 'シリーズの登録に失敗しました';
+                        showToast(`⚠️ ${msg}`, 'warning');
+                        return;
+                    }
+
+                    await loadSeries();
+                    setSelectedAssistSeries(created, detectedVol);
+                    if (newAreaEl) newAreaEl.hidden = true;
+                    if (candidatesAreaEl) candidatesAreaEl.hidden = false;
+                    if (candidateListEl) {
+                        candidateListEl.replaceChildren();
+                        const linkedBtn = document.createElement('button');
+                        linkedBtn.type = 'button';
+                        linkedBtn.className = 'secondary-btn series-candidate-btn active';
+                        linkedBtn.dataset.seriesId = String(created.id);
+                        linkedBtn.textContent = `✓ 「${created.name}」に紐づけ予定`;
+                        candidateListEl.appendChild(linkedBtn);
+                    }
+                    showToast(`✅ シリーズ「${created.name}」を登録し紐づけました`);
+                } finally {
+                    quickCreateBtnEl.disabled = false;
+                    quickCreateBtnEl.textContent = prevText || 'この内容でシリーズを登録する';
+                }
+            };
+        }
+    }
+}
 
 bookRegisterFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();

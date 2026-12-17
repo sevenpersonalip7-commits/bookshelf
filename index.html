@@ -143,6 +143,27 @@
                 </div>
             </div>
 
+            <div id="series-assist-box" class="series-assist-box" hidden>
+                <div class="series-assist-header">
+                    <span class="series-assist-title">シリーズ連携</span>
+                    <span id="extracted-volume-badge" class="extracted-volume-badge" hidden></span>
+                </div>
+
+                <!-- 類似シリーズ候補が見つかった場合 -->
+                <div id="series-candidates-area" hidden>
+                    <p class="help-text">似たシリーズが見つかりました。紐づけるシリーズを選ぶか、新規登録できます。</p>
+                    <div id="series-candidate-list" class="series-candidate-list"></div>
+                </div>
+
+                <!-- 候補0件の場合：編集可能なテキストボックスで新規登録を案内 -->
+                <div id="series-new-area" hidden>
+                    <p class="help-text">似たシリーズが見つかりませんでした。この名前でシリーズ登録しますか？</p>
+                    <label class="field-label" for="new-series-title-input">登録するシリーズ名（編集可）</label>
+                    <input type="text" id="new-series-title-input" placeholder="シリーズ名を入力">
+                    <button type="button" id="quick-create-series-btn" class="secondary-btn">この内容でシリーズを登録する</button>
+                </div>
+            </div>
+
             <form id="book-register-form" hidden>
                 <span class="field-label">分類</span>
                 <div class="category-picker" role="radiogroup" aria-label="分類">
