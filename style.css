@@ -660,6 +660,15 @@ dialog::backdrop {
   white-space: nowrap;
 }
 
+.series-author-line {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--gray);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .series-status-meta {
   display: inline-flex;
   align-items: center;
@@ -871,14 +880,13 @@ dialog::backdrop {
   border-radius: 12px;
   background: #000;
   margin: 10px auto 0;
-  /* max-width: 360px; */
 }
 
 #scan-video {
   display: block;
   width: 100%;
-  height: 8.5rem;
-  max-height: 9.5rem;
+  height: 9.5rem;
+  max-height: 10.5rem;
   object-fit: cover;
 }
 
@@ -892,13 +900,6 @@ dialog::backdrop {
   border-radius: 8px;
   pointer-events: none;
 }
-/* ```[cite: 7]
-
-### 微調整の目安
-* もう少し縦に縮めたいときは `11.5rem` を `9.5rem`〜`10.5rem` に、逆にバーコードが枠に入れにくいときは `13rem` 前後に調整してみてください[cite: 7]。
-* もし「カメラ画面を横幅いっぱいのまま高さだけ小さくしたい」という場合は、`.scan-frame` の `max-width: 360px;` を外して `#scan-video` の高さだけ変える形にしてください[cite: 7]。
-
-スマホ実機で見てみて、ちょうどいいサイズ感になっていますか？ */
 
 /* 本棚・本一覧 */
 .sub-tabs {
