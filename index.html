@@ -68,6 +68,7 @@
                 <div class="sort-bar">
                     <label for="series-sort-key" class="sort-label">並び替え</label>
                         <select id="series-sort-key" aria-label="シリーズの並び替え項目">
+                            <option value="rating">評価平均順</option>
                             <option value="created_at">登録日順</option>
                             <option value="name">シリーズ名順</option>
                             <option value="author">著者名順</option>
@@ -94,6 +95,7 @@
                 <div class="series-detail-header">
                     <h2 id="detail-series-name"></h2>
                     <span id="detail-series-status" class="series-status-badge"></span>
+                    <p id="detail-series-rating" class="series-status-meta"></p>
                 </div>
                 <p id="detail-series-memo"></p>
                 <div id="detail-series-tags" class="series-tags-row"></div>

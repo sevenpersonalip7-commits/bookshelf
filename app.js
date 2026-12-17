@@ -19,6 +19,7 @@ const SORT_ORDER_LABELS = {
     author:       { asc: '↑ 昇順',     desc: '↓ 降順' },
     release_date: { desc: '↓ 新しい順', asc: '↑ 古い順' },
     name:         { asc: '↑ 昇順',     desc: '↓ 降順' },
+    rating:       { desc: '↓ 高い順',   asc: '↑ 低い順' },
 };
 
 const DEFAULT_ORDER_BY_KEY = {
@@ -27,8 +28,8 @@ const DEFAULT_ORDER_BY_KEY = {
     author:       'asc',
     release_date: 'desc',
     name:         'asc',
+    rating:       'desc',
 };
-
 const jaCollator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
 
 // 画面全体の共有キャッシュ状態
@@ -501,7 +502,7 @@ const editSeriesMessageEl = document.getElementById('edit-series-message');
 
 // タグ複数選択（空のときは「すべて」で絞り込み解除）
 let selectedSeriesTagFilters = new Set();
-let currentSeriesSort = loadSortState(SERIES_SORT_STORAGE_KEY, ['created_at', 'name', 'author']);
+let currentSeriesSort = loadSortState(SERIES_SORT_STORAGE_KEY, ['created_at', 'name', 'author', 'rating']);
 updateSortControls(seriesSortKeyEl, seriesSortOrderBtn, currentSeriesSort);
 
 async function loadSeries() {
@@ -554,6 +555,37 @@ function getSeriesRepresentativeAuthor(seriesId) {
 
     const fallbackBook = booksList.find((b) => b.series_id === seriesId && b.author);
     return fallbackBook?.author || '';
+}
+
+function getSeriesRatingSummary(seriesId) {
+    const bookIds = new Set(
+        booksList.filter((b) => b.series_id === seriesId).map((b) => b.id)
+    );
+    if (bookIds.size === 0) {
+        return { avg: null, count: 0, label: '評価なし' };
+    }
+
+    const ratings = entriesList
+        .filter((entry) => {
+            if (!bookIds.has(entry.book_id)) return false;
+            if (entry.acquisition === '未分類') return false;
+            if (entry.rating === null || entry.rating === undefined || entry.rating === '') return false;
+            const num = Number(entry.rating);
+            return !Number.isNaN(num);
+        })
+        .map((entry) => Number(entry.rating));
+
+    if (ratings.length === 0) {
+        return { avg: null, count: 0, label: '評価なし' };
+    }
+
+    const sum = ratings.reduce((acc, v) => acc + v, 0);
+    const avg = sum / ratings.length;
+    return {
+        avg,
+        count: ratings.length,
+        label: `★${avg.toFixed(1)}`,
+    };
 }
 
 function matchesSeriesTag(series, activeFilters = selectedSeriesTagFilters) {
@@ -635,6 +667,17 @@ function sortSeries(list) {
             if (diff !== 0) return diff;
             return compareNullableString(a.name, b.name, 1);
         }
+        if (key === 'rating') {
+            const avgA = getSeriesRatingSummary(a.id).avg;
+            const avgB = getSeriesRatingSummary(b.id).avg;
+            if (avgA === null && avgB === null) {
+                return compareNullableString(a.name, b.name, 1);
+            }
+            if (avgA === null) return 1;
+            if (avgB === null) return -1;
+            if (avgA !== avgB) return (avgA - avgB) * dir;
+            return compareNullableString(a.name, b.name, 1);
+        }
         return compareNullableString(a.created_at, b.created_at, dir);
     });
 }
@@ -657,11 +700,12 @@ function createSeriesItem(series) {
         mainInfoDiv.appendChild(authorEl);
     }
 
-    const statusMetaEl = document.createElement('div');
-    statusMetaEl.className = 'series-status-meta';
-    const completedLabel = series.is_completed ? '完結' : '続刊中';
-    statusMetaEl.textContent = `${getSeriesVolumeSummary(series.id)}、${completedLabel}`;
-    mainInfoDiv.appendChild(statusMetaEl);
+const statusMetaEl = document.createElement('div');
+statusMetaEl.className = 'series-status-meta';
+const completedLabel = series.is_completed ? '完結' : '続刊中';
+const ratingSummary = getSeriesRatingSummary(series.id);
+statusMetaEl.textContent = `${getSeriesVolumeSummary(series.id)}、${completedLabel}、${ratingSummary.label}`;
+mainInfoDiv.appendChild(statusMetaEl);
 
     if (series.memo) {
         const memoEl = document.createElement('div');
@@ -839,7 +883,13 @@ function renderSeriesDetailView() {
         statusBadgeEl.textContent = series.is_completed ? '完結' : '連載・続刊中';
         statusBadgeEl.classList.toggle('is-completed', Boolean(series.is_completed));
     }
-
+    const ratingSummary = getSeriesRatingSummary(series.id);
+const detailRatingEl = document.getElementById('detail-series-rating');
+if (detailRatingEl) {
+    detailRatingEl.textContent = ratingSummary.avg !== null
+        ? `評価平均：${ratingSummary.label}（${ratingSummary.count}件）`
+        : '評価平均：評価なし';
+}
     renderSeriesDetailTags(series.id);
     const relatedBooks = booksList.filter((b) => b.series_id === series.id);
     renderSeriesVolumes(series, relatedBooks);
@@ -1752,6 +1802,7 @@ async function loadEntries() {
     }
     entriesList = data || [];
     renderEntriesList();
+    renderSeriesList();
 }
 
 async function loadBooks() {
