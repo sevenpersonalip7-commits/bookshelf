@@ -47,6 +47,22 @@ let currentBookMode = 'camera';
 // ============================================================================
 // 2. 共通ユーティリティ（日付・通知・エラー・書影・並び替え・モーダル制御）
 // ============================================================================
+function sanitizeExternalUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return null;
+
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+            return parsed.href;
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
 function todayInJapan() {
     return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
 }
@@ -54,7 +70,9 @@ function todayInJapan() {
 function showError(target, userMessage, error) {
     if (!target) return;
     target.textContent = userMessage;
-    if (!error) return;
+    if (!error) {
+        console.error(error);
+    };
 
     const details = document.createElement('details');
     const summary = document.createElement('summary');
@@ -110,10 +128,11 @@ function createNoImage() {
 
 function createCoverElement(coverUrl, title, extraClass = 'book-cover') {
     if (!coverUrl) return createNoImage();
-
+    const safeUrl = sanitizeExternalUrl(coverUrl);
+    if (!safeUrl) return createNoImage();
     const img = document.createElement('img');
     img.className = extraClass;
-    img.src = coverUrl;
+    img.src = safeUrl
     img.alt = title ?? '';
     img.loading = 'lazy';
     img.addEventListener('error', () => img.replaceWith(createNoImage()), { once: true });
@@ -345,7 +364,7 @@ async function fetchLatestGitHubUpdate() {
     if (!GITHUB_OWNER || !GITHUB_REPO || GITHUB_OWNER.startsWith('あなたの')) {
         return null;
     }
-    const url = `[https://api.github.com/repos/$](https://api.github.com/repos/$){encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/commits?sha=${encodeURIComponent(GITHUB_BRANCH)}&per_page=1`;
+    const url = `https://api.github.com/repos/${encodeURIComponent(GITHUB_OWNER)}/${encodeURIComponent(GITHUB_REPO)}/commits?sha=${encodeURIComponent(GITHUB_BRANCH)}&per_page=1`;
     const res = await fetch(url, {
         headers: { Accept: 'application/vnd.github+json' },
         cache: 'no-store',
@@ -2395,6 +2414,10 @@ editBookFormEl?.addEventListener('submit', async (e) => {
             showToast('⚠️ エラー：本データの更新に失敗しました', 'warning');
             return;
         }
+
+        const rawCoverUrl = editBookCoverUrlEl?.value.trim() || '';
+        const cover_url = sanitizeExternalUrl(rawCoverUrl);
+        if (rawCoverUrl && !cover_url) { showError(editBookMessageEl, '表紙画像URLは http:// または https:// で始まるURLを入力してください'); return; }
 
         editBookModalEl?.close();
         await Promise.all([loadBooks(), loadEntries()]);
