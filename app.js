@@ -1132,17 +1132,34 @@ function coverCandidates(isbn13) {
     return urls;
 }
 
-function probeImage(url, timeoutMs = 7000) {
+function probeImage(url, timeoutMs = 8000) {
     return new Promise((resolve) => {
         const img = new Image();
-        const timer = setTimeout(() => finish(false), timeoutMs);
-        function finish(ok) {
+        let settled = false;
+        const timer = setTimeout(() => {
+            if (!settled) {
+                settled = true;
+                img.onload = img.onerror = null;
+                resolve({ url, ok: false, reason: 'timeout' });
+            }
+        }, timeoutMs);
+
+        function finish(ok, reason = '') {
+            if (settled) return;
+            settled = true;
             clearTimeout(timer);
             img.onload = img.onerror = null;
-            resolve(ok);
+            resolve({ url, ok, reason });
         }
-        img.onload = () => finish(img.naturalWidth > 10 && img.naturalHeight > 10);
-        img.onerror = () => finish(false);
+
+        img.onload = () => {
+            if (img.naturalWidth > 10 && img.naturalHeight > 10) {
+                finish(true, `${img.naturalWidth}x${img.naturalHeight}`);
+            } else {
+                finish(false, 'too_small');
+            }
+        };
+        img.onerror = () => finish(false, 'load_error');
         img.referrerPolicy = 'no-referrer';
         img.src = url;
     });
@@ -1150,9 +1167,10 @@ function probeImage(url, timeoutMs = 7000) {
 
 async function findCoverUrl(isbn) {
     const urls = coverCandidates(isbn);
-    const results = await Promise.all(urls.map(probeImage));
-    const index = results.findIndex(Boolean);
-    return index === -1 ? null : urls[index];
+    const results = await Promise.all(urls.map((u) => probeImage(u)));
+    console.log('[findCoverUrl]', isbn, results);
+    const hit = results.find((r) => r.ok);
+    return hit ? hit.url : null;
 }
 
 function clearBookPreview() {
