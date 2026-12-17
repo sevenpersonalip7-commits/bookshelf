@@ -1180,6 +1180,8 @@ function clearBookPreview() {
 }
 
 function renderBookPreview(book) {
+    if (!bookPreviewEl || !bookRegisterFormEl) return;
+
     document.getElementById('preview-title').textContent = book.title ?? '';
     document.getElementById('preview-author').textContent = book.author ? `著者：${book.author}` : '';
     document.getElementById('preview-publisher').textContent = book.publisher ? `出版社：${book.publisher}` : '';
@@ -1187,17 +1189,42 @@ function renderBookPreview(book) {
         book.releaseDate ? `発売日：${book.releaseDate.slice(0, 7)}` : '';
 
     const coverEl = document.getElementById('preview-cover');
-    coverEl.replaceChildren();
-    coverEl.appendChild(createCoverElement(book.coverUrl, book.title, ''));
+    if (coverEl) {
+        coverEl.replaceChildren();
+        coverEl.appendChild(createCoverElement(book.coverUrl, book.title, ''));
+    }
 
-    document.getElementById('register-book-message').textContent = '';
+    const registerMsgEl = document.getElementById('register-book-message');
+    if (registerMsgEl) registerMsgEl.textContent = '';
+
     bookPreviewEl.hidden = false;
     bookRegisterFormEl.hidden = false;
 }
 
+let isSearchingIsbn = false;
+let lastScannedIsbn = '';
+let lastScannedAt = 0;
+
 function onIsbnRead(isbn) {
-    scanStatusEl.textContent = '読み取りました。もう一度読むには「カメラ」を押してください';
-    document.getElementById('isbn-input').value = isbn;
+    const now = Date.now();
+    // 直前と同じISBNを短時間（2.5秒以内）に連続で読んだ場合は無視して競合を防ぐ
+    if (isbn === lastScannedIsbn && now - lastScannedAt < 2500) {
+        return;
+    }
+    if (isSearchingIsbn) {
+        return;
+    }
+
+    lastScannedIsbn = isbn;
+    lastScannedAt = now;
+
+    if (scanStatusEl) {
+        scanStatusEl.textContent = '読み取りました。検索中です…';
+    }
+    const isbnInputEl = document.getElementById('isbn-input');
+    if (isbnInputEl) {
+        isbnInputEl.value = isbn;
+    }
     isbnSearchFormEl?.requestSubmit();
 }
 
@@ -1240,14 +1267,22 @@ document.addEventListener('visibilitychange', () => {
 
 isbnSearchFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    clearBookPreview();
-    addBookMessageEl.textContent = '';
+    if (isSearchingIsbn) return;
 
-    const { isbn, error } = validateIsbn(document.getElementById('isbn-input').value);
+    clearBookPreview();
+    if (addBookMessageEl) addBookMessageEl.textContent = '';
+
+    const inputEl = document.getElementById('isbn-input');
+    const { isbn, error } = validateIsbn(inputEl?.value ?? '');
     if (error) {
         showError(addBookMessageEl, error);
         return;
     }
+
+    isSearchingIsbn = true;
+    const submitBtn = isbnSearchFormEl.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    if (addBookMessageEl) addBookMessageEl.textContent = '書誌情報・表紙を検索中…';
 
     try {
         const book = await fetchBook(isbn);
@@ -1255,12 +1290,25 @@ isbnSearchFormEl?.addEventListener('submit', async (e) => {
             showError(addBookMessageEl, 'このISBNは、見つかりませんでした');
             return;
         }
-        if (!book.coverUrl) book.coverUrl = await findCoverUrl(isbn);
+
+        if (!book.coverUrl) {
+            book.coverUrl = await findCoverUrl(isbn);
+        }
+
+        if (addBookMessageEl) {
+            addBookMessageEl.textContent = book.coverUrl
+                ? ''
+                : '表紙画像が見つからなかったため、NO IMAGEで表示します';
+        }
+
         bookDraft = book;
         renderBookPreview(book);
     } catch (err) {
         console.error(err);
         showError(addBookMessageEl, '通信に失敗しました', err);
+    } finally {
+        isSearchingIsbn = false;
+        if (submitBtn) submitBtn.disabled = false;
     }
 });
 
