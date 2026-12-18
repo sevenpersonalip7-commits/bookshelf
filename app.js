@@ -1,16 +1,25 @@
 // ============================================================================
-// 1. 接続設定・共通定数
+// 1. 接続設定・共通定数・グローバル状態
 // ============================================================================
 const SUPABASE_URL = 'https://ojscuymcpevxksbyknpr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_h6q3zbNKQAzKSBn5_Uj-Wg_QvYso6ZU';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-const APP_VERSION = '2026-12-17';
+// localStorage 保存用キー
+const STORAGE_KEYS = {
+    ENTRY_SORT: 'bookshelf_entry_sort_v1',
+    BOOK_SORT: 'bookshelf_book_sort_v1',
+    SERIES_SORT: 'bookshelf_series_sort_v1',
+    UPDATE_LOG: 'bookshelf_last_update_log_v1',
+    THEME: 'bookshelf_theme_mode_v1',
+};
 
-const ENTRY_SORT_STORAGE_KEY = 'bookshelf_entry_sort_v1';
-const BOOK_SORT_STORAGE_KEY = 'bookshelf_book_sort_v1';
-const SERIES_SORT_STORAGE_KEY = 'bookshelf_series_sort_v1';
+// GitHub 更新確認設定
+const GITHUB_OWNER = 'sevenpersonalip7-commits';
+const GITHUB_REPO = 'bookshelf';
+const GITHUB_BRANCH = 'main';
 
+// 並び替えのデフォルト・ラベル定義
 const DEFAULT_SORT = { key: 'created_at', order: 'desc' };
 
 const SORT_ORDER_LABELS = {
@@ -30,14 +39,16 @@ const DEFAULT_ORDER_BY_KEY = {
     name:         'asc',
     rating:       'desc',
 };
+
+// 日本語・数値の自然な並び替え用 Collator（例: 2巻 < 10巻）
 const jaCollator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
 
-// 画面全体の共有キャッシュ状態
+// アプリ全体で共有するキャッシュデータと現在のUI状態
 let seriesList = [];
 let booksList = [];
 let entriesList = [];
 let tagsList = [];
-let seriesTagMap = new Map();
+let seriesTagMap = new Map(); // series_id -> tag_id[]
 
 let currentSeriesId = null;
 let currentEntryId = null;
@@ -45,8 +56,12 @@ let currentEditingBook = null;
 let currentBookMode = 'camera';
 
 // ============================================================================
-// 2. 共通ユーティリティ（日付・通知・エラー・書影・並び替え・モーダル制御）
+// 2. 共通ユーティリティ（URL検証・日付・通知・エラー・書影・並び替え・モーダル）
 // ============================================================================
+
+/**
+ * 外部URLが http:// または https:// か検証し、安全なURL文字列を返す
+ */
 function sanitizeExternalUrl(rawUrl) {
     if (!rawUrl || typeof rawUrl !== 'string') return null;
     const trimmed = rawUrl.trim();
@@ -54,40 +69,51 @@ function sanitizeExternalUrl(rawUrl) {
 
     try {
         const parsed = new URL(trimmed);
-        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-            return parsed.href;
-        }
-        return null;
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:')
+            ? parsed.href
+            : null;
     } catch {
         return null;
     }
 }
 
+/**
+ * 日本時間（Asia/Tokyo）の本日日付を YYYY-MM-DD 形式で返す
+ */
 function todayInJapan() {
     return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
 }
 
-function showError(target, userMessage, error) {
+/**
+ * エラーメッセージと詳細（折りたたみ）をDOMに表示する
+ */
+function showError(target, userMessage, error = null) {
     if (!target) return;
     target.textContent = userMessage;
-    if (!error) {
-        console.error(error);
-    };
+
+    if (!error) return;
+    console.error(error);
+
+    const detailText = [error.code, error.message, error.hint, error.details]
+        .filter(Boolean)
+        .join('\n');
+    if (!detailText) return;
 
     const details = document.createElement('details');
     const summary = document.createElement('summary');
     summary.textContent = '詳細';
 
     const pre = document.createElement('pre');
-    pre.textContent = [error.code, error.message, error.hint, error.details]
-        .filter(Boolean)
-        .join('\n');
+    pre.textContent = detailText;
 
     details.appendChild(summary);
     details.appendChild(pre);
     target.appendChild(details);
 }
 
+/**
+ * 画面上部にトースト通知を表示する（3秒後に自動消去、タップで即消去）
+ */
 function showToast(message, type = 'success') {
     document.querySelectorAll('.toast').forEach((t) => {
         t.classList.remove('show');
@@ -99,26 +125,21 @@ function showToast(message, type = 'success') {
     toast.textContent = message;
     document.body.appendChild(toast);
 
-    setTimeout(() => toast.classList.add('show'), 10);
-
     const removeToast = () => {
-        toast.classList.remove('show');
-        setTimeout(() => t?.remove?.(), 300);
-    };
-
-    toast.addEventListener('click', () => {
+        if (!toast.parentNode) return;
         toast.classList.remove('show');
         setTimeout(() => toast.remove(), 300);
-    });
-    setTimeout(() => {
-        if (toast.parentNode) {
-            toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }
-    }, 3000);
-    void removeToast;
+    };
+
+    // トランジション発火のため1フレーム後に show クラスを付与
+    setTimeout(() => toast.classList.add('show'), 10);
+    toast.addEventListener('click', removeToast);
+    setTimeout(removeToast, 3000);
 }
 
+/**
+ * 画像がない場合の代替要素（NO IMAGE）を作成する
+ */
 function createNoImage() {
     const el = document.createElement('span');
     el.className = 'no-image';
@@ -126,19 +147,25 @@ function createNoImage() {
     return el;
 }
 
+/**
+ * 安全なURL検証・遅延読み込み・エラー時フォールバック付きの書影要素を作成する
+ */
 function createCoverElement(coverUrl, title, extraClass = 'book-cover') {
-    if (!coverUrl) return createNoImage();
     const safeUrl = sanitizeExternalUrl(coverUrl);
     if (!safeUrl) return createNoImage();
+
     const img = document.createElement('img');
     img.className = extraClass;
-    img.src = safeUrl
+    img.src = safeUrl;
     img.alt = title ?? '';
     img.loading = 'lazy';
     img.addEventListener('error', () => img.replaceWith(createNoImage()), { once: true });
     return img;
 }
 
+/**
+ * null/空文字を常に末尾へ送る日本語文字列比較
+ */
 function compareNullableString(a, b, dir) {
     if (!a && !b) return 0;
     if (!a) return 1;
@@ -146,25 +173,25 @@ function compareNullableString(a, b, dir) {
     return jaCollator.compare(a, b) * dir;
 }
 
+/**
+ * 書籍データ（booksレコード）の並び替え比較関数
+ */
 function compareBookRecords(bookA, bookB, key, order) {
     const dir = order === 'asc' ? 1 : -1;
     switch (key) {
         case 'title': {
             const diff = compareNullableString(bookA.title, bookB.title, dir);
-            if (diff !== 0) return diff;
-            return ((bookA.volume ?? 0) - (bookB.volume ?? 0)) * dir;
+            return diff !== 0 ? diff : ((bookA.volume ?? 0) - (bookB.volume ?? 0)) * dir;
         }
         case 'author': {
             const diff = compareNullableString(bookA.author, bookB.author, dir);
             if (diff !== 0) return diff;
             const titleDiff = compareNullableString(bookA.title, bookB.title, 1);
-            if (titleDiff !== 0) return titleDiff;
-            return (bookA.volume ?? 0) - (bookB.volume ?? 0);
+            return titleDiff !== 0 ? titleDiff : (bookA.volume ?? 0) - (bookB.volume ?? 0);
         }
         case 'release_date': {
             const diff = compareNullableString(bookA.release_date, bookB.release_date, dir);
-            if (diff !== 0) return diff;
-            return compareNullableString(bookA.title, bookB.title, 1);
+            return diff !== 0 ? diff : compareNullableString(bookA.title, bookB.title, 1);
         }
         case 'created_at':
         default:
@@ -172,6 +199,9 @@ function compareBookRecords(bookA, bookB, key, order) {
     }
 }
 
+/**
+ * localStorage から並び替え設定を安全に読み込む
+ */
 function loadSortState(storageKey, validKeys) {
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -179,19 +209,25 @@ function loadSortState(storageKey, validKeys) {
             return saved;
         }
     } catch {
-        // 読み込み失敗時はデフォルトを返す
+        // 読み込み失敗時はデフォルト値を返す
     }
     return { ...DEFAULT_SORT };
 }
 
+/**
+ * 並び替え設定を localStorage へ保存する
+ */
 function saveSortState(storageKey, sortState) {
     try {
         localStorage.setItem(storageKey, JSON.stringify(sortState));
     } catch {
-        // 保存制限時は無視
+        // 保存容量制限やプライベートモード時は無視
     }
 }
 
+/**
+ * 並び替えUI（selectと昇順/降順ボタン）の表示を同期する
+ */
 function updateSortControls(keyEl, orderBtn, sortState) {
     if (keyEl) keyEl.value = sortState.key;
     if (orderBtn) {
@@ -200,6 +236,9 @@ function updateSortControls(keyEl, orderBtn, sortState) {
     }
 }
 
+/**
+ * 絞り込みボタン内の件数表示 (.count) を一括更新する
+ */
 function updateFilterCounts(containerEl, attrName, items, predicateFn) {
     containerEl?.querySelectorAll(`button[${attrName}]`).forEach((btn) => {
         const filterVal = btn.getAttribute(attrName);
@@ -219,6 +258,9 @@ function unlockBodyScroll() {
     }
 }
 
+/**
+ * モーダルを開き、背景スクロールをロックする（自動フォーカスによるキーボード誤表示を防止）
+ */
 function openModalSafely(modal) {
     if (!modal) return;
     modal.showModal();
@@ -231,7 +273,7 @@ function openModalSafely(modal) {
 }
 
 // ============================================================================
-// 3. ログイン・ヘッダーメニュー・画面切り替え・モーダル共通
+// 3. 認証・ヘッダー・画面切り替え・更新確認・モーダル共通イベント
 // ============================================================================
 const loginSectionEl = document.getElementById('login-section');
 const loginFormEl = document.getElementById('login-form');
@@ -250,15 +292,10 @@ const booksViewEl = document.getElementById('books-view');
 const entriesViewEl = document.getElementById('entries-view');
 
 const views = {
-    series:  { el: seriesListViewEl,  title: 'シリーズ一覧' },
-    books:   { el: booksViewEl,       title: '本' },
-    entries: { el: entriesViewEl,     title: '本棚' },
+    series:  { el: seriesListViewEl, title: 'シリーズ一覧' },
+    books:   { el: booksViewEl,      title: '本' },
+    entries: { el: entriesViewEl,    title: '本棚' },
 };
-const GITHUB_OWNER = 'sevenpersonalip7-commits';
-const GITHUB_REPO = 'bookshelf';
-const GITHUB_BRANCH = 'main';
-
-const UPDATE_LOG_STORAGE_KEY = 'bookshelf_last_update_log_v1';
 
 const updateChangelogEl = document.getElementById('update-changelog');
 const updateChangelogMetaEl = document.getElementById('update-changelog-meta');
@@ -268,6 +305,9 @@ if (appVersionEl) {
     appVersionEl.textContent = `確認日時：${new Date().toLocaleString('ja-JP')} `;
 }
 
+/**
+ * メイン画面（シリーズ一覧 / 本登録 / 本棚）を切り替える
+ */
 function showView(name) {
     currentSeriesId = null;
     if (seriesDetailViewEl) seriesDetailViewEl.hidden = true;
@@ -290,6 +330,7 @@ function showView(name) {
     }
 }
 
+// Supabase認証状態の変化を監視し、ログイン画面/アプリ画面を切り替える
 sb.auth.onAuthStateChange((event, session) => {
     console.log(event);
     if (session) {
@@ -321,6 +362,7 @@ sb.auth.onAuthStateChange((event, session) => {
     }
 });
 
+// ログインフォーム送信
 loginFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('email').value;
@@ -328,7 +370,6 @@ loginFormEl?.addEventListener('submit', async (e) => {
     const { error } = await sb.auth.signInWithPassword({ email, password });
 
     if (error) {
-        console.error(error);
         showError(loginMessageEl, 'ログインに失敗しました', error);
         document.getElementById('password').value = '';
         showToast('⚠️ エラー：ログインに失敗しました', 'warning');
@@ -339,16 +380,18 @@ loginFormEl?.addEventListener('submit', async (e) => {
     }
 });
 
+// ログアウト処理
 logoutButtonEl?.addEventListener('click', async () => {
     document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
     await sb.auth.signOut();
 });
 
+// 保存済みのGitHub更新ログを表示する
 function renderSavedUpdateLog() {
     if (!updateChangelogEl || !updateChangelogMetaEl || !updateChangelogNoteEl) return;
     try {
-        const saved = JSON.parse(localStorage.getItem(UPDATE_LOG_STORAGE_KEY) || 'null');
-        if (!saved || !saved.updatedAt) {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.UPDATE_LOG) || 'null');
+        if (!saved?.updatedAt) {
             updateChangelogEl.hidden = true;
             return;
         }
@@ -360,6 +403,7 @@ function renderSavedUpdateLog() {
     }
 }
 
+// GitHub APIから最新コミット情報を取得する
 async function fetchLatestGitHubUpdate() {
     if (!GITHUB_OWNER || !GITHUB_REPO || GITHUB_OWNER.startsWith('あなたの')) {
         return null;
@@ -369,9 +413,8 @@ async function fetchLatestGitHubUpdate() {
         headers: { Accept: 'application/vnd.github+json' },
         cache: 'no-store',
     });
-    if (!res.ok) {
-        throw new Error(`GitHub API: ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`GitHub API: ${res.status}`);
+
     const commits = await res.json();
     const latest = Array.isArray(commits) ? commits[0] : null;
     if (!latest?.commit) return null;
@@ -382,16 +425,15 @@ async function fetchLatestGitHubUpdate() {
         : new Date().toLocaleString('ja-JP');
 
     const fullMessage = (latest.commit.message || '').trim();
-    const firstLine = fullMessage.split('\n')[0] || '変更内容の記載なし';
-
     return {
         updatedAt: formattedDate,
-        note: firstLine,
+        note: fullMessage.split('\n')[0] || '変更内容の記載なし',
     };
 }
 
 renderSavedUpdateLog();
 
+// 静的ファイルを強制再取得してアプリを更新する
 async function refreshApp() {
     const refreshBtn = document.getElementById('refresh-btn');
     if (refreshBtn) {
@@ -403,7 +445,7 @@ async function refreshApp() {
     try {
         const ghInfo = await fetchLatestGitHubUpdate();
         if (ghInfo) {
-            localStorage.setItem(UPDATE_LOG_STORAGE_KEY, JSON.stringify(ghInfo));
+            localStorage.setItem(STORAGE_KEYS.UPDATE_LOG, JSON.stringify(ghInfo));
             renderSavedUpdateLog();
         }
     } catch (err) {
@@ -419,13 +461,12 @@ async function refreshApp() {
         showToast('⚠️ 更新の確認中に一部通信エラーが発生しました', 'warning');
     }
 
-    setTimeout(() => {
-        location.reload();
-    }, 350);
+    setTimeout(() => location.reload(), 350);
 }
 
 document.getElementById('refresh-btn')?.addEventListener('click', refreshApp);
 
+// 下部タブバーによる画面遷移
 tabBarEl?.addEventListener('click', (e) => {
     const button = e.target.closest('button');
     if (!button) return;
@@ -442,6 +483,7 @@ tabBarEl?.addEventListener('click', (e) => {
     }
 });
 
+// 各種モーダルを開くボタンの共通ハンドラ
 document.querySelectorAll('.open-modal-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
         const targetId = btn.dataset.modalTarget;
@@ -472,10 +514,9 @@ document.querySelectorAll('.open-modal-btn').forEach((btn) => {
     });
 });
 
+// 閉じるボタン・背景タップ・モーダルクローズ時のリセット処理
 document.querySelectorAll('.close-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-        e.target.closest('dialog')?.close();
-    });
+    btn.addEventListener('click', (e) => e.target.closest('dialog')?.close());
 });
 
 document.querySelectorAll('dialog').forEach((dialog) => {
@@ -519,9 +560,8 @@ const editSeriesModalEl = document.getElementById('edit-series-modal');
 const editSeriesFormEl = document.getElementById('edit-series-form');
 const editSeriesMessageEl = document.getElementById('edit-series-message');
 
-// タグ複数選択（空のときは「すべて」で絞り込み解除）
-let selectedSeriesTagFilters = new Set();
-let currentSeriesSort = loadSortState(SERIES_SORT_STORAGE_KEY, ['created_at', 'name', 'author', 'rating']);
+let selectedSeriesTagFilters = new Set(); // 空の場合は「すべて」
+let currentSeriesSort = loadSortState(STORAGE_KEYS.SERIES_SORT, ['created_at', 'name', 'author', 'rating']);
 updateSortControls(seriesSortKeyEl, seriesSortOrderBtn, currentSeriesSort);
 
 async function loadSeries() {
@@ -571,40 +611,27 @@ function getEarliestVolumeBook(seriesId) {
 function getSeriesRepresentativeAuthor(seriesId) {
     const earliestBook = getEarliestVolumeBook(seriesId);
     if (earliestBook?.author) return earliestBook.author;
-
     const fallbackBook = booksList.find((b) => b.series_id === seriesId && b.author);
     return fallbackBook?.author || '';
 }
 
+// シリーズ内の有効な評価（「未分類」以外）の平均と件数を算出する
 function getSeriesRatingSummary(seriesId) {
-    const bookIds = new Set(
-        booksList.filter((b) => b.series_id === seriesId).map((b) => b.id)
-    );
-    if (bookIds.size === 0) {
-        return { avg: null, count: 0, label: '評価なし' };
-    }
+    const bookIds = new Set(booksList.filter((b) => b.series_id === seriesId).map((b) => b.id));
+    if (bookIds.size === 0) return { avg: null, count: 0, label: '評価なし' };
 
     const ratings = entriesList
         .filter((entry) => {
-            if (!bookIds.has(entry.book_id)) return false;
-            if (entry.acquisition === '未分類') return false;
+            if (!bookIds.has(entry.book_id) || entry.acquisition === '未分類') return false;
             if (entry.rating === null || entry.rating === undefined || entry.rating === '') return false;
-            const num = Number(entry.rating);
-            return !Number.isNaN(num);
+            return !Number.isNaN(Number(entry.rating));
         })
         .map((entry) => Number(entry.rating));
 
-    if (ratings.length === 0) {
-        return { avg: null, count: 0, label: '評価なし' };
-    }
+    if (ratings.length === 0) return { avg: null, count: 0, label: '評価なし' };
 
-    const sum = ratings.reduce((acc, v) => acc + v, 0);
-    const avg = sum / ratings.length;
-    return {
-        avg,
-        count: ratings.length,
-        label: `★${avg.toFixed(1)}`,
-    };
+    const avg = ratings.reduce((acc, v) => acc + v, 0) / ratings.length;
+    return { avg, count: ratings.length, label: `★${avg.toFixed(1)}` };
 }
 
 function matchesSeriesTag(series, activeFilters = selectedSeriesTagFilters) {
@@ -639,8 +666,7 @@ function renderSeriesTagFilterBar() {
         countSpan.className = 'count';
         countSpan.textContent = `(${count})`;
 
-        btn.appendChild(labelSpan);
-        btn.appendChild(countSpan);
+        btn.append(labelSpan, countSpan);
         return btn;
     };
 
@@ -652,10 +678,7 @@ function renderSeriesTagFilterBar() {
             count: seriesList.filter((s) => matchesSingleSeriesTag(s, tag.id)).length,
         }))
         .filter(({ tag, count }) => count > 0 || selectedSeriesTagFilters.has(String(tag.id)))
-        .sort((a, b) => {
-            if (b.count !== a.count) return b.count - a.count;
-            return jaCollator.compare(a.tag.name, b.tag.name);
-        });
+        .sort((a, b) => (b.count !== a.count ? b.count - a.count : jaCollator.compare(a.tag.name, b.tag.name)));
 
     sortedTags.forEach(({ tag, count }) => {
         const key = String(tag.id);
@@ -674,28 +697,22 @@ function sortSeries(list) {
     const { key, order } = currentSeriesSort;
     const dir = order === 'asc' ? 1 : -1;
     return [...list].sort((a, b) => {
-        if (key === 'name') {
-            return compareNullableString(a.name, b.name, dir);
-        }
+        if (key === 'name') return compareNullableString(a.name, b.name, dir);
         if (key === 'author') {
             const diff = compareNullableString(
                 getSeriesRepresentativeAuthor(a.id),
                 getSeriesRepresentativeAuthor(b.id),
                 dir
             );
-            if (diff !== 0) return diff;
-            return compareNullableString(a.name, b.name, 1);
+            return diff !== 0 ? diff : compareNullableString(a.name, b.name, 1);
         }
         if (key === 'rating') {
             const avgA = getSeriesRatingSummary(a.id).avg;
             const avgB = getSeriesRatingSummary(b.id).avg;
-            if (avgA === null && avgB === null) {
-                return compareNullableString(a.name, b.name, 1);
-            }
+            if (avgA === null && avgB === null) return compareNullableString(a.name, b.name, 1);
             if (avgA === null) return 1;
             if (avgB === null) return -1;
-            if (avgA !== avgB) return (avgA - avgB) * dir;
-            return compareNullableString(a.name, b.name, 1);
+            return avgA !== avgB ? (avgA - avgB) * dir : compareNullableString(a.name, b.name, 1);
         }
         return compareNullableString(a.created_at, b.created_at, dir);
     });
@@ -719,12 +736,12 @@ function createSeriesItem(series) {
         mainInfoDiv.appendChild(authorEl);
     }
 
-const statusMetaEl = document.createElement('div');
-statusMetaEl.className = 'series-status-meta';
-const completedLabel = series.is_completed ? '完結' : '続刊中';
-const ratingSummary = getSeriesRatingSummary(series.id);
-statusMetaEl.textContent = `${getSeriesVolumeSummary(series.id)}、${completedLabel}、${ratingSummary.label}`;
-mainInfoDiv.appendChild(statusMetaEl);
+    const statusMetaEl = document.createElement('div');
+    statusMetaEl.className = 'series-status-meta';
+    const completedLabel = series.is_completed ? '完結' : '続刊中';
+    const ratingSummary = getSeriesRatingSummary(series.id);
+    statusMetaEl.textContent = `${getSeriesVolumeSummary(series.id)}、${completedLabel}、${ratingSummary.label}`;
+    mainInfoDiv.appendChild(statusMetaEl);
 
     if (series.memo) {
         const memoEl = document.createElement('div');
@@ -748,9 +765,7 @@ mainInfoDiv.appendChild(statusMetaEl);
             tagsRow.appendChild(chip);
         });
 
-        if (tagsRow.childElementCount > 0) {
-            mainInfoDiv.appendChild(tagsRow);
-        }
+        if (tagsRow.childElementCount > 0) mainInfoDiv.appendChild(tagsRow);
     }
 
     const coverEl = createCoverElement(
@@ -763,8 +778,7 @@ mainInfoDiv.appendChild(statusMetaEl);
     button.type = 'button';
     button.className = 'series-item';
     button.dataset.id = series.id;
-    button.appendChild(mainInfoDiv);
-    button.appendChild(coverEl);
+    button.append(mainInfoDiv, coverEl);
 
     const li = document.createElement('li');
     li.appendChild(button);
@@ -845,18 +859,14 @@ function renderSeriesVolumes(series, relatedBooks) {
         btn.setAttribute('role', 'listitem');
         btn.className = `volume-chip ${isOwned ? 'is-owned' : isNext ? 'is-next' : 'is-missing'}`;
         btn.textContent = isNext ? `${v}巻(次)` : `${v}巻`;
-
         btn.addEventListener('click', () => {
-            if (isOwned) {
-                openEditBookModal(matchedBooks[0].id);
-            } else {
-                showToast(`${v}巻はまだ所持していません`, 'warning');
-            }
+            if (isOwned) openEditBookModal(matchedBooks[0].id);
+            else showToast(`${v}巻はまだ所持していません`, 'warning');
         });
-
         volumesListEl.appendChild(btn);
     }
 
+    // 小数巻（例: 0.5巻）などの整数外ボリュームを描画
     Array.from(booksByVol.keys())
         .filter((num) => !renderedNums.has(num))
         .sort((a, b) => a - b)
@@ -886,13 +896,11 @@ function renderSeriesEntries(relatedBooks) {
             const bookA = bookById.get(a.book_id) || a.books || {};
             const bookB = bookById.get(b.book_id) || b.books || {};
 
-            const rawVolA = bookA.volume;
-            const rawVolB = bookB.volume;
-            const hasVolA = rawVolA !== null && rawVolA !== undefined && rawVolA !== '' && !Number.isNaN(Number(rawVolA));
-            const hasVolB = rawVolB !== null && rawVolB !== undefined && rawVolB !== '' && !Number.isNaN(Number(rawVolB));
+            const hasVolA = bookA.volume !== null && bookA.volume !== undefined && bookA.volume !== '' && !Number.isNaN(Number(bookA.volume));
+            const hasVolB = bookB.volume !== null && bookB.volume !== undefined && bookB.volume !== '' && !Number.isNaN(Number(bookB.volume));
 
             if (hasVolA && hasVolB) {
-                const volDiff = Number(rawVolA) - Number(rawVolB);
+                const volDiff = Number(bookA.volume) - Number(bookB.volume);
                 if (volDiff !== 0) return volDiff;
             } else if (hasVolA) {
                 return -1;
@@ -901,16 +909,13 @@ function renderSeriesEntries(relatedBooks) {
             }
 
             const titleDiff = compareNullableString(bookA.title, bookB.title, 1);
-            if (titleDiff !== 0) return titleDiff;
-
-            return compareNullableString(a.created_at, b.created_at, 1);
+            return titleDiff !== 0 ? titleDiff : compareNullableString(a.created_at, b.created_at, 1);
         });
 
     seriesEntriesEmptyEl.hidden = relatedEntries.length > 0;
-    relatedEntries.forEach((entry) => {
-        seriesEntriesListEl.appendChild(createEntryItem(entry));
-    });
+    relatedEntries.forEach((entry) => seriesEntriesListEl.appendChild(createEntryItem(entry)));
 }
+
 function renderSeriesDetailView() {
     const series = seriesList.find((s) => s.id === currentSeriesId);
     if (!series) {
@@ -926,13 +931,15 @@ function renderSeriesDetailView() {
         statusBadgeEl.textContent = series.is_completed ? '完結' : '連載・続刊中';
         statusBadgeEl.classList.toggle('is-completed', Boolean(series.is_completed));
     }
+
     const ratingSummary = getSeriesRatingSummary(series.id);
-const detailRatingEl = document.getElementById('detail-series-rating');
-if (detailRatingEl) {
-    detailRatingEl.textContent = ratingSummary.avg !== null
-        ? `評価平均：${ratingSummary.label}（${ratingSummary.count}件）`
-        : '評価平均：評価なし';
-}
+    const detailRatingEl = document.getElementById('detail-series-rating');
+    if (detailRatingEl) {
+        detailRatingEl.textContent = ratingSummary.avg !== null
+            ? `評価平均：${ratingSummary.label}（${ratingSummary.count}件）`
+            : '評価平均：評価なし';
+    }
+
     renderSeriesDetailTags(series.id);
     const relatedBooks = booksList.filter((b) => b.series_id === series.id);
     renderSeriesVolumes(series, relatedBooks);
@@ -944,13 +951,9 @@ seriesTagFilterEl?.addEventListener('click', (e) => {
     if (!btn) return;
 
     const val = String(btn.dataset.tagFilter || 'all');
-    if (val === 'all') {
-        selectedSeriesTagFilters.clear();
-    } else if (selectedSeriesTagFilters.has(val)) {
-        selectedSeriesTagFilters.delete(val);
-    } else {
-        selectedSeriesTagFilters.add(val);
-    }
+    if (val === 'all') selectedSeriesTagFilters.clear();
+    else if (selectedSeriesTagFilters.has(val)) selectedSeriesTagFilters.delete(val);
+    else selectedSeriesTagFilters.add(val);
 
     renderSeriesList();
 });
@@ -958,14 +961,14 @@ seriesTagFilterEl?.addEventListener('click', (e) => {
 seriesSortKeyEl?.addEventListener('change', () => {
     const key = seriesSortKeyEl.value;
     currentSeriesSort = { key, order: DEFAULT_ORDER_BY_KEY[key] || 'asc' };
-    saveSortState(SERIES_SORT_STORAGE_KEY, currentSeriesSort);
+    saveSortState(STORAGE_KEYS.SERIES_SORT, currentSeriesSort);
     updateSortControls(seriesSortKeyEl, seriesSortOrderBtn, currentSeriesSort);
     renderSeriesList();
 });
 
 seriesSortOrderBtn?.addEventListener('click', () => {
     currentSeriesSort.order = currentSeriesSort.order === 'asc' ? 'desc' : 'asc';
-    saveSortState(SERIES_SORT_STORAGE_KEY, currentSeriesSort);
+    saveSortState(STORAGE_KEYS.SERIES_SORT, currentSeriesSort);
     updateSortControls(seriesSortKeyEl, seriesSortOrderBtn, currentSeriesSort);
     renderSeriesList();
 });
@@ -984,6 +987,7 @@ seriesListEl?.addEventListener('click', (e) => {
     renderSeriesDetailView();
 });
 
+// シリーズ新規登録
 addSeriesFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = document.getElementById('add-series-name').value.trim();
@@ -1007,7 +1011,6 @@ addSeriesFormEl?.addEventListener('submit', async (e) => {
         .single();
 
     if (error) {
-        console.error(error);
         const msg = error.code === '23505' ? 'このシリーズはすでに登録されています' : 'シリーズの登録に失敗しました';
         showError(addSeriesMessageEl, msg, error);
         showToast(`⚠️ エラー：${msg}`, 'warning');
@@ -1029,6 +1032,7 @@ addSeriesFormEl?.addEventListener('submit', async (e) => {
     }
 });
 
+// シリーズ編集
 editSeriesFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('edit-series-id').value;
@@ -1052,7 +1056,6 @@ editSeriesFormEl?.addEventListener('submit', async (e) => {
         .eq('id', id);
 
     if (error) {
-        console.error(error);
         const msg = error.code === '23505' ? 'このシリーズはすでに登録されています' : 'シリーズの更新に失敗しました';
         showError(editSeriesMessageEl, msg, error);
         showToast(`⚠️ エラー：${msg}`, 'warning');
@@ -1074,6 +1077,7 @@ editSeriesFormEl?.addEventListener('submit', async (e) => {
     }
 });
 
+// シリーズ削除
 document.getElementById('delete-series-btn')?.addEventListener('click', async () => {
     const series = seriesList.find((s) => s.id === currentSeriesId);
     if (!series) return;
@@ -1090,7 +1094,7 @@ document.getElementById('delete-series-btn')?.addEventListener('click', async ()
 });
 
 // ============================================================================
-// 5. 本画面（カメラ・ISBN検索・書誌プレビュー・登録）
+// 5. 本画面（カメラ・ISBN検索・書誌プレビュー・シリーズ連携アシスト・登録）
 // ============================================================================
 const isbnSearchFormEl = document.getElementById('isbn-search-form');
 const addBookMessageEl = document.getElementById('add-book-message');
@@ -1101,10 +1105,15 @@ const cameraAreaEl = document.getElementById('camera-area');
 const scanStatusEl = document.getElementById('scan-status');
 
 let bookDraft = null;
-const isProvisional = (title) => /[（(]仮[）)]/.test(title ?? '');
+let selectedAssistSeriesId = null;
+let isSearchingIsbn = false;
+let lastScannedIsbn = '';
+let lastScannedAt = 0;
 
 let scanWatchdogTimer = null;
 let scanElapsedTimer = null;
+
+const isProvisional = (title) => /[（(]仮[）)]/.test(title ?? '');
 
 function clearScanTimers() {
     if (scanWatchdogTimer) {
@@ -1150,6 +1159,7 @@ function startSearchProgressNotice() {
     return () => clearInterval(timer);
 }
 
+// ISBN-13の形式とチェックディジットを検証する
 function validateIsbn(input) {
     const s = input.normalize('NFKC').replace(/[-\s]/g, '');
     if (!/^\d{13}$/.test(s)) return { isbn: null, error: '13桁の数字で入力してください' };
@@ -1165,7 +1175,6 @@ function validateIsbn(input) {
     if (check !== Number(s[12])) {
         return { isbn: null, error: 'ISBNが正しくありません（チェックディジットが一致しません）' };
     }
-
     return { isbn: s, error: null };
 }
 
@@ -1183,8 +1192,9 @@ function parsePubdate(str) {
     return null;
 }
 
+// openBD API から書誌情報を取得
 async function fetchBookFromOpenBD(isbn) {
-    const res = await fetch(`[https://api.openbd.jp/v1/get?isbn=$](https://api.openbd.jp/v1/get?isbn=$){isbn}`);
+    const res = await fetch(`https://api.openbd.jp/v1/get?isbn=${isbn}`);
     if (!res.ok) throw new Error(`openBD: ${res.status}`);
     const json = await res.json();
     const item = json[0];
@@ -1202,8 +1212,9 @@ async function fetchBookFromOpenBD(isbn) {
     };
 }
 
+// 国立国会図書館（NDL）サーチAPI から書誌情報を取得
 async function fetchBookFromNDL(isbn) {
-    const res = await fetch(`[https://ndlsearch.ndl.go.jp/api/opensearch?isbn=$](https://ndlsearch.ndl.go.jp/api/opensearch?isbn=$){isbn}`);
+    const res = await fetch(`https://ndlsearch.ndl.go.jp/api/opensearch?isbn=${isbn}`);
     if (!res.ok) throw new Error(`NDL: ${res.status}`);
     const xml = new DOMParser().parseFromString(await res.text(), 'text/xml');
     const item = xml.getElementsByTagName('item')[0];
@@ -1221,6 +1232,7 @@ async function fetchBookFromNDL(isbn) {
     };
 }
 
+// openBDを優先し、未登録または「(仮)」タイトル時はNDLで補完する
 async function fetchBook(isbn) {
     const book = await fetchBookFromOpenBD(isbn);
     if (book && !isProvisional(book.title)) return book;
@@ -1262,14 +1274,14 @@ function isbn13to10(isbn13) {
 
 function coverCandidates(isbn13) {
     const urls = [
-        `[https://img.hanmoto.com/bd/img/$](https://img.hanmoto.com/bd/img/$){isbn13}.jpg`,
-        `[https://ndlsearch.ndl.go.jp/thumbnail/$](https://ndlsearch.ndl.go.jp/thumbnail/$){isbn13}.jpg`,
+        `https://img.hanmoto.com/bd/img/${isbn13}.jpg`,
+        `https://ndlsearch.ndl.go.jp/thumbnail/${isbn13}.jpg`,
     ];
     const isbn10 = isbn13to10(isbn13);
     if (isbn10) {
-        urls.push(`[https://images-na.ssl-images-amazon.com/images/P/$](https://images-na.ssl-images-amazon.com/images/P/$){isbn10}.09.LZZZZZZZ.jpg`);
+        urls.push(`https://images-na.ssl-images-amazon.com/images/P/${isbn10}.09.LZZZZZZZ.jpg`);
     }
-    urls.push(`[https://covers.openlibrary.org/b/isbn/$](https://covers.openlibrary.org/b/isbn/$){isbn13}-L.jpg?default=false`);
+    urls.push(`https://covers.openlibrary.org/b/isbn/${isbn13}-L.jpg?default=false`);
     return urls;
 }
 
@@ -1277,21 +1289,14 @@ function probeImage(url, timeoutMs = 8000) {
     return new Promise((resolve) => {
         const img = new Image();
         let settled = false;
-        const timer = setTimeout(() => {
-            if (!settled) {
-                settled = true;
-                img.onload = img.onerror = null;
-                resolve({ url, ok: false, reason: 'timeout' });
-            }
-        }, timeoutMs);
-
-        function finish(ok, reason = '') {
+        const finish = (ok, reason = '') => {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
             img.onload = img.onerror = null;
             resolve({ url, ok, reason });
-        }
+        };
+        const timer = setTimeout(() => finish(false, 'timeout'), timeoutMs);
 
         img.onload = () => {
             if (img.naturalWidth > 10 && img.naturalHeight > 10) {
@@ -1307,14 +1312,11 @@ function probeImage(url, timeoutMs = 8000) {
 }
 
 async function findCoverUrl(isbn) {
-    const urls = coverCandidates(isbn);
-    const results = await Promise.all(urls.map((u) => probeImage(u)));
+    const results = await Promise.all(coverCandidates(isbn).map((u) => probeImage(u)));
     console.log('[findCoverUrl]', isbn, results);
     const hit = results.find((r) => r.ok);
     return hit ? hit.url : null;
 }
-
-let selectedAssistSeriesId = null;
 
 function clearBookPreview() {
     bookDraft = null;
@@ -1344,31 +1346,22 @@ function setSelectedAssistSeries(series, detectedVol) {
     selectedAssistSeriesId = series?.id ?? null;
     if (bookDraft) {
         bookDraft.series_id = selectedAssistSeriesId;
-        if (detectedVol && !bookDraft.volume) {
-            bookDraft.volume = detectedVol;
-        }
+        if (detectedVol && !bookDraft.volume) bookDraft.volume = detectedVol;
     }
-    const candidateListEl = document.getElementById('series-candidate-list');
-    candidateListEl?.querySelectorAll('button').forEach((btn) => {
-        const isMatched = btn.dataset.seriesId === String(selectedAssistSeriesId);
-        btn.classList.toggle('active', isMatched);
+    document.getElementById('series-candidate-list')?.querySelectorAll('button').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.seriesId === String(selectedAssistSeriesId));
     });
-
-    if (series) {
-        showToast(`シリーズ「${series.name}」を選択しました`);
-    }
+    if (series) showToast(`シリーズ「${series.name}」を選択しました`);
 }
 
 function renderBookPreview(book) {
     if (!bookPreviewEl || !bookRegisterFormEl) return;
 
     selectedAssistSeriesId = null;
-
     document.getElementById('preview-title').textContent = book.title ?? '';
     document.getElementById('preview-author').textContent = book.author ? `著者：${book.author}` : '';
     document.getElementById('preview-publisher').textContent = book.publisher ? `出版社：${book.publisher}` : '';
-    document.getElementById('preview-release-date').textContent =
-        book.releaseDate ? `発売日：${book.releaseDate.slice(0, 7)}` : '';
+    document.getElementById('preview-release-date').textContent = book.releaseDate ? `発売日：${book.releaseDate.slice(0, 7)}` : '';
 
     const coverEl = document.getElementById('preview-cover');
     if (coverEl) {
@@ -1381,24 +1374,15 @@ function renderBookPreview(book) {
 
     bookPreviewEl.hidden = false;
     bookRegisterFormEl.hidden = false;
-
     assistBookRegistration(book);
 }
 
-let isSearchingIsbn = false;
-let lastScannedIsbn = '';
-let lastScannedAt = 0;
-
+// カメラでISBNを読み取った時のコールバック
 function onIsbnRead(isbn) {
     clearScanTimers();
 
     const now = Date.now();
-    if (isbn === lastScannedIsbn && now - lastScannedAt < 2500) {
-        return;
-    }
-    if (isSearchingIsbn) {
-        return;
-    }
+    if ((isbn === lastScannedIsbn && now - lastScannedAt < 2500) || isSearchingIsbn) return;
 
     lastScannedIsbn = isbn;
     lastScannedAt = now;
@@ -1407,9 +1391,7 @@ function onIsbnRead(isbn) {
         scanStatusEl.textContent = `読み取りました（${isbn}）。検索中です…（カメラはそのまま使えます）`;
     }
     const isbnInputEl = document.getElementById('isbn-input');
-    if (isbnInputEl) {
-        isbnInputEl.value = isbn;
-    }
+    if (isbnInputEl) isbnInputEl.value = isbn;
     isbnSearchFormEl?.requestSubmit();
 }
 
@@ -1417,8 +1399,7 @@ isbnSearchFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (isSearchingIsbn) return;
 
-    const isbnInputEl = document.getElementById('isbn-input');
-    const rawInput = isbnInputEl?.value ?? '';
+    const rawInput = document.getElementById('isbn-input')?.value ?? '';
     clearBookPreview();
     if (addBookMessageEl) addBookMessageEl.textContent = '';
 
@@ -1453,7 +1434,6 @@ isbnSearchFormEl?.addEventListener('submit', async (e) => {
         if (addBookMessageEl) addBookMessageEl.textContent = '';
         renderBookPreview(bookDraft);
     } catch (err) {
-        console.error(err);
         showError(addBookMessageEl, '書誌情報の取得に失敗しました', err);
     } finally {
         stopProgressNotice();
@@ -1483,10 +1463,8 @@ function setBookMode(mode) {
     }
 
     startScanWatchdog();
-
     scanStatusEl.textContent = 'バーコードの上の段を、白い枠に入れてください';
     startCamera(onIsbnRead).catch((err) => {
-        console.error(err);
         clearScanTimers();
         showError(scanStatusEl, 'カメラを起動できません。ISBN入力を使ってください', err);
     });
@@ -1494,8 +1472,7 @@ function setBookMode(mode) {
 
 bookModeBarEl?.addEventListener('click', (e) => {
     const button = e.target.closest('button');
-    if (!button) return;
-    setBookMode(button.dataset.mode);
+    if (button) setBookMode(button.dataset.mode);
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -1506,19 +1483,18 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
+// 漢数字・全角数字を半角数値へ変換する
 function normalizeNumberToken(raw) {
     if (!raw) return null;
     const half = String(raw).replace(/[０-９]/g, (ch) =>
         String.fromCharCode(ch.charCodeAt(0) - 0xfee0)
     ).trim();
 
-    if (/^\d+$/.test(half)) {
-        return Number(half);
-    }
+    if (/^\d+$/.test(half)) return Number(half);
 
     const kanjiMap = {
         零: 0, 〇: 0, 一: 1, 壱: 1, 二: 2, 弐: 2, 三: 3, 参: 3,
-        四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9
+        四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9,
     };
     if (/^[零〇一壱二弐三参四五六七八九十]+$/.test(half)) {
         if (half === '十') return 10;
@@ -1537,9 +1513,9 @@ function normalizeNumberToken(raw) {
     return null;
 }
 
+// タイトル文字列から巻数を推測・抽出する
 function extractVolumeFromTitle(title = '') {
     if (!title) return null;
-
     const patterns = [
         /(?:第\s*)([0-9０-９一二三四五六七八九十]+)\s*巻/u,
         /([0-9０-９一二三四五六七八九十]+)\s*巻(?:\s|$|（|\(|\[|【)/u,
@@ -1549,11 +1525,9 @@ function extractVolumeFromTitle(title = '') {
 
     for (const re of patterns) {
         const match = title.match(re);
-        if (match && match[1]) {
+        if (match?.[1]) {
             const num = normalizeNumberToken(match[1]);
-            if (num !== null && num > 0 && num < 1000) {
-                return num;
-            }
+            if (num !== null && num > 0 && num < 1000) return num;
         }
     }
     return null;
@@ -1570,6 +1544,7 @@ function normalizeForSimilarity(str = '') {
         .trim();
 }
 
+// 2文字N-gram（Dice係数）と部分一致による文字列類似度スコア算出
 function calcSimilarityScore(queryNorm, targetNorm) {
     if (!queryNorm || !targetNorm) return 0;
     if (queryNorm === targetNorm) return 1;
@@ -1581,9 +1556,7 @@ function calcSimilarityScore(queryNorm, targetNorm) {
 
     const toBigrams = (s) => {
         const set = new Set();
-        for (let i = 0; i < s.length - 1; i++) {
-            set.add(s.slice(i, i + 2));
-        }
+        for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2));
         return set;
     };
     const a = toBigrams(queryNorm);
@@ -1604,9 +1577,7 @@ function findSimilarSeries(title, seriesArray = [], limit = 5, threshold = 0.35)
     return seriesArray
         .map((series) => {
             const name = series.name ?? series.title ?? '';
-            const targetNorm = normalizeForSimilarity(name);
-            const score = calcSimilarityScore(queryNorm, targetNorm);
-            return { series, name, score };
+            return { series, name, score: calcSimilarityScore(queryNorm, normalizeForSimilarity(name)) };
         })
         .filter((item) => item.name && item.score >= threshold)
         .sort((a, b) => b.score - a.score)
@@ -1625,10 +1596,9 @@ function assistBookRegistration(book) {
     if (!assistBoxEl || !book) return;
 
     const rawVol = book.volume;
-    const parsedExistingVol =
-        rawVol !== null && rawVol !== undefined && rawVol !== '' && !Number.isNaN(Number(rawVol))
-            ? Number(rawVol)
-            : null;
+    const parsedExistingVol = (rawVol !== null && rawVol !== undefined && rawVol !== '' && !Number.isNaN(Number(rawVol)))
+        ? Number(rawVol)
+        : null;
     const detectedVol = parsedExistingVol ?? extractVolumeFromTitle(book.title);
     book.volume = detectedVol;
 
@@ -1655,18 +1625,15 @@ function assistBookRegistration(book) {
                 btn.className = 'secondary-btn series-candidate-btn';
                 btn.dataset.seriesId = String(series.id);
                 btn.textContent = `「${name}」に紐づける`;
-                btn.addEventListener('click', () => {
-                    setSelectedAssistSeries(series, detectedVol);
-                });
+                btn.addEventListener('click', () => setSelectedAssistSeries(series, detectedVol));
                 candidateListEl.appendChild(btn);
             });
         }
     } else {
         if (candidatesAreaEl) candidatesAreaEl.hidden = true;
         if (newAreaEl) newAreaEl.hidden = false;
-        if (newSeriesInputEl) {
-            newSeriesInputEl.value = book.title ?? '';
-        }
+        if (newSeriesInputEl) newSeriesInputEl.value = book.title ?? '';
+
         if (quickCreateBtnEl) {
             quickCreateBtnEl.onclick = async () => {
                 const seriesName = (newSeriesInputEl?.value ?? '').trim();
@@ -1746,7 +1713,6 @@ bookRegisterFormEl?.addEventListener('submit', async (e) => {
         }).select('id').single();
 
         if (bookError) {
-            console.error(bookError);
             const msg = bookError.code === '23505' ? 'この本は登録済みです' : '本の登録に失敗しました';
             showError(messageEl, msg, bookError);
             return;
@@ -1759,7 +1725,6 @@ bookRegisterFormEl?.addEventListener('submit', async (e) => {
         });
 
         if (entryError) {
-            console.error(entryError);
             await sb.from('books').delete().eq('id', book.id);
             showError(messageEl, '登録に失敗しました', entryError);
             return;
@@ -1799,11 +1764,11 @@ const bookSortOrderBtn = document.getElementById('book-sort-order');
 let currentAcquisitionFilter = 'all';
 let currentCategoryFilter = 'all';
 let currentRatingFilter = 'all';
-let currentEntrySort = loadSortState(ENTRY_SORT_STORAGE_KEY, ['created_at', 'rating', 'title', 'author', 'release_date']);
+let currentEntrySort = loadSortState(STORAGE_KEYS.ENTRY_SORT, ['created_at', 'rating', 'title', 'author', 'release_date']);
 
 let currentBookCategoryFilter = 'all';
 let currentBookSeriesFilter = 'all';
-let currentBookSort = loadSortState(BOOK_SORT_STORAGE_KEY, ['created_at', 'title', 'author', 'release_date']);
+let currentBookSort = loadSortState(STORAGE_KEYS.BOOK_SORT, ['created_at', 'title', 'author', 'release_date']);
 
 updateSortControls(entrySortKeyEl, entrySortOrderBtn, currentEntrySort);
 updateSortControls(bookSortKeyEl, bookSortOrderBtn, currentBookSort);
@@ -1812,29 +1777,10 @@ async function loadEntries() {
     const { data, error } = await sb
         .from('entries')
         .select(`
-            id,
-            book_id,
-            created_at,
-            acquisition,
-            signed,
-            progress,
-            rating,
-            storage_location,
-            purchase_date,
-            purchase_price,
-            purchase_store,
-            started_at,
-            finished_at,
-            memo,
-            books (
-                id,
-                title,
-                author,
-                cover_url,
-                volume,
-                category,
-                release_date
-            )
+            id, book_id, created_at, acquisition, signed, progress, rating,
+            storage_location, purchase_date, purchase_price, purchase_store,
+            started_at, finished_at, memo,
+            books ( id, title, author, cover_url, volume, category, release_date )
         `)
         .order('created_at', { ascending: false });
 
@@ -1846,6 +1792,7 @@ async function loadEntries() {
     entriesList = data || [];
     renderEntriesList();
     renderSeriesList();
+    if (currentSeriesId) renderSeriesDetailView(); // ← 追加
 }
 
 async function loadBooks() {
@@ -1872,8 +1819,7 @@ function matchesCategoryValue(categoryValue, categoryFilter) {
 }
 
 function matchesAcquisition(entry, acquisitionFilter) {
-    if (acquisitionFilter === 'all') return true;
-    return entry.acquisition === acquisitionFilter;
+    return acquisitionFilter === 'all' || entry.acquisition === acquisitionFilter;
 }
 
 function matchesRating(entry, ratingFilter) {
@@ -1891,24 +1837,21 @@ function matchesBookSeries(book, seriesFilter) {
 
 function updateEntryFilterCounts() {
     const baseByCatAndRating = entriesList.filter((entry) =>
-        matchesCategoryValue(entry.books?.category, currentCategoryFilter)
-        && matchesRating(entry, currentRatingFilter)
+        matchesCategoryValue(entry.books?.category, currentCategoryFilter) && matchesRating(entry, currentRatingFilter)
     );
     updateFilterCounts(entryAcquisitionFilterEl, 'data-acquisition', baseByCatAndRating, (acq, list) =>
         acq === 'all' ? list.length : list.filter((e) => e.acquisition === acq).length
     );
 
     const baseByAcqAndRating = entriesList.filter((entry) =>
-        matchesAcquisition(entry, currentAcquisitionFilter)
-        && matchesRating(entry, currentRatingFilter)
+        matchesAcquisition(entry, currentAcquisitionFilter) && matchesRating(entry, currentRatingFilter)
     );
     updateFilterCounts(entryCategoryFilterEl, 'data-category', baseByAcqAndRating, (cat, list) =>
         list.filter((e) => matchesCategoryValue(e.books?.category, cat)).length
     );
 
     const baseByAcqAndCat = entriesList.filter((entry) =>
-        matchesAcquisition(entry, currentAcquisitionFilter)
-        && matchesCategoryValue(entry.books?.category, currentCategoryFilter)
+        matchesAcquisition(entry, currentAcquisitionFilter) && matchesCategoryValue(entry.books?.category, currentCategoryFilter)
     );
     updateFilterCounts(entryRatingFilterEl, 'data-rating', baseByAcqAndCat, (ratingVal, list) =>
         list.filter((e) => matchesRating(e, ratingVal)).length
@@ -1921,9 +1864,7 @@ function updateBookFilterCounts() {
         list.filter((b) => matchesCategoryValue(b.category, cat)).length
     );
 
-    const baseByCategory = booksList.filter((book) =>
-        matchesCategoryValue(book.category, currentBookCategoryFilter)
-    );
+    const baseByCategory = booksList.filter((book) => matchesCategoryValue(book.category, currentBookCategoryFilter));
     updateFilterCounts(bookSeriesFilterEl, 'data-series-filter', baseByCategory, (val, list) =>
         list.filter((b) => matchesBookSeries(b, val)).length
     );
@@ -1935,13 +1876,12 @@ function sortEntries(list) {
     return [...list].sort((a, b) => {
         if (key === 'created_at') return compareNullableString(a.created_at, b.created_at, dir);
         if (key === 'rating') {
-            const aNum = a.rating === null || a.rating === undefined || a.rating === '' ? null : Number(a.rating);
-            const bNum = b.rating === null || b.rating === undefined || b.rating === '' ? null : Number(b.rating);
+            const aNum = (a.rating === null || a.rating === undefined || a.rating === '') ? null : Number(a.rating);
+            const bNum = (b.rating === null || b.rating === undefined || b.rating === '') ? null : Number(b.rating);
             if (aNum === null && bNum === null) return 0;
             if (aNum === null) return 1;
             if (bNum === null) return -1;
-            if (aNum !== bNum) return (aNum - bNum) * dir;
-            return compareNullableString(a.books?.title, b.books?.title, 1);
+            return aNum !== bNum ? (aNum - bNum) * dir : compareNullableString(a.books?.title, b.books?.title, 1);
         }
         return compareBookRecords(a.books || {}, b.books || {}, key, order);
     });
@@ -1950,15 +1890,15 @@ function sortEntries(list) {
 function sortBooks(list) {
     const { key, order } = currentBookSort;
     const dir = order === 'asc' ? 1 : -1;
-    return [...list].sort((a, b) => {
-        if (key === 'created_at') return compareNullableString(a.created_at, b.created_at, dir);
-        return compareBookRecords(a, b, key, order);
-    });
+    return [...list].sort((a, b) => (
+        key === 'created_at'
+            ? compareNullableString(a.created_at, b.created_at, dir)
+            : compareBookRecords(a, b, key, order)
+    ));
 }
 
 function createEntryItem(entry) {
     const book = entry.books || {};
-
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'entry-item';
@@ -1977,10 +1917,9 @@ function createEntryItem(entry) {
     statusLine.className = 'entry-meta';
     const acquisitionLabel = entry.acquisition || '未分類';
     const categoryLabel = book.category || 'その他';
-    const ratingLabel =
-        entry.rating !== null && entry.rating !== undefined && entry.rating !== ''
-            ? `★${Number(entry.rating)}`
-            : '評価なし';
+    const ratingLabel = (entry.rating !== null && entry.rating !== undefined && entry.rating !== '')
+        ? `★${Number(entry.rating)}`
+        : '評価なし';
     statusLine.textContent = `${acquisitionLabel} / ${categoryLabel} / ${ratingLabel}`;
     infoDiv.appendChild(statusLine);
 
@@ -2072,8 +2011,7 @@ function setShelfSubTab(tabName) {
 
 shelfSubTabsEl?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-shelf-tab]');
-    if (!btn) return;
-    setShelfSubTab(btn.dataset.shelfTab);
+    if (btn) setShelfSubTab(btn.dataset.shelfTab);
 });
 
 entryAcquisitionFilterEl?.addEventListener('click', (e) => {
@@ -2109,14 +2047,14 @@ entryRatingFilterEl?.addEventListener('click', (e) => {
 entrySortKeyEl?.addEventListener('change', () => {
     const key = entrySortKeyEl.value;
     currentEntrySort = { key, order: DEFAULT_ORDER_BY_KEY[key] || 'desc' };
-    saveSortState(ENTRY_SORT_STORAGE_KEY, currentEntrySort);
+    saveSortState(STORAGE_KEYS.ENTRY_SORT, currentEntrySort);
     updateSortControls(entrySortKeyEl, entrySortOrderBtn, currentEntrySort);
     renderEntriesList();
 });
 
 entrySortOrderBtn?.addEventListener('click', () => {
     currentEntrySort.order = currentEntrySort.order === 'asc' ? 'desc' : 'asc';
-    saveSortState(ENTRY_SORT_STORAGE_KEY, currentEntrySort);
+    saveSortState(STORAGE_KEYS.ENTRY_SORT, currentEntrySort);
     updateSortControls(entrySortKeyEl, entrySortOrderBtn, currentEntrySort);
     renderEntriesList();
 });
@@ -2144,20 +2082,20 @@ bookSeriesFilterEl?.addEventListener('click', (e) => {
 bookSortKeyEl?.addEventListener('change', () => {
     const key = bookSortKeyEl.value;
     currentBookSort = { key, order: DEFAULT_ORDER_BY_KEY[key] || 'asc' };
-    saveSortState(BOOK_SORT_STORAGE_KEY, currentBookSort);
+    saveSortState(STORAGE_KEYS.BOOK_SORT, currentBookSort);
     updateSortControls(bookSortKeyEl, bookSortOrderBtn, currentBookSort);
     renderBooksList();
 });
 
 bookSortOrderBtn?.addEventListener('click', () => {
     currentBookSort.order = currentBookSort.order === 'asc' ? 'desc' : 'asc';
-    saveSortState(BOOK_SORT_STORAGE_KEY, currentBookSort);
+    saveSortState(STORAGE_KEYS.BOOK_SORT, currentBookSort);
     updateSortControls(bookSortKeyEl, bookSortOrderBtn, currentBookSort);
     renderBooksList();
 });
 
 // ============================================================================
-// 7. 編集モーダル・タグ管理（本編集・本棚編集・タグ登録/編集/削除・タグピッカー）
+// 7. 編集モーダル・タグ管理・テーマ切り替え
 // ============================================================================
 const editBookModalEl = document.getElementById('edit-book-modal');
 const editBookFormEl = document.getElementById('edit-book-form');
@@ -2166,10 +2104,14 @@ const editBookCoverUrlEl = document.getElementById('edit-book-cover-url');
 const editBookCoverPreviewEl = document.getElementById('edit-book-cover-preview');
 const refetchCoverBtnEl = document.getElementById('refetch-cover-btn');
 const refetchCoverStatusEl = document.getElementById('refetch-cover-status');
+const addOwnedEntryBtnEl = document.getElementById('add-owned-entry-btn');
+const addOwnedEntryStatusEl = document.getElementById('add-owned-entry-status');
 
 const editEntryModalEl = document.getElementById('edit-entry-modal');
 const editEntryFormEl = document.getElementById('edit-entry-form');
 const editEntryMessageEl = document.getElementById('edit-entry-message');
+const toggleEntryExtraBtnEl = document.getElementById('toggle-entry-extra-btn');
+const editEntryExtraFieldsEl = document.getElementById('edit-entry-extra-fields');
 
 const addTagsModalEl = document.getElementById('add-tags-modal');
 const addTagsFormEl = document.getElementById('add-tags-form');
@@ -2212,14 +2154,9 @@ function renderEditBookCoverPreview(url, title) {
     editBookCoverPreviewEl.appendChild(createCoverElement(url, title, ''));
 }
 
-const addOwnedEntryBtnEl = document.getElementById('add-owned-entry-btn');
-const addOwnedEntryStatusEl = document.getElementById('add-owned-entry-status');
-
 function syncAddOwnedEntryButton(bookId) {
     if (!addOwnedEntryBtnEl) return;
-    const ownedCount = entriesList.filter(
-        (entry) => entry.book_id === bookId && entry.acquisition === '所持'
-    ).length;
+    const ownedCount = entriesList.filter((entry) => entry.book_id === bookId && entry.acquisition === '所持').length;
 
     addOwnedEntryBtnEl.disabled = false;
     addOwnedEntryBtnEl.textContent = ownedCount > 0
@@ -2279,15 +2216,12 @@ addOwnedEntryBtnEl?.addEventListener('click', async () => {
         });
 
         if (error) {
-            console.error(error);
             showError(addOwnedEntryStatusEl, '本棚への追加に失敗しました', error);
             showToast('⚠️ エラー：本棚への追加に失敗しました', 'warning');
-            syncAddOwnedEntryButton(currentEditingBook.id);
             return;
         }
 
         await loadEntries();
-        syncAddOwnedEntryButton(currentEditingBook.id);
         if (addOwnedEntryStatusEl) addOwnedEntryStatusEl.textContent = '「所持」として本棚に追加しました';
         showToast('✅ 本棚に「所持」として追加しました');
     } finally {
@@ -2298,21 +2232,19 @@ addOwnedEntryBtnEl?.addEventListener('click', async () => {
 function inspectCoverCandidate(url, timeoutMs = 7000) {
     return new Promise((resolve) => {
         const img = new Image();
-        const timer = setTimeout(() => finish(null), timeoutMs);
-        function finish(result) {
+        const finish = (result) => {
             clearTimeout(timer);
             img.onload = img.onerror = null;
             resolve(result);
-        }
+        };
+        const timer = setTimeout(() => finish(null), timeoutMs);
+
         img.onload = () => {
             const w = img.naturalWidth;
             const h = img.naturalHeight;
-            if (!w || !h || w < 120 || h < 120) {
-                finish(null);
-                return;
-            }
+            if (!w || !h || w < 120 || h < 120) return finish(null);
             const ratio = w / h;
-            resolve({ url, w, h, ratio, looksLikeBookCover: ratio >= 0.45 && ratio <= 1.15 });
+            finish({ url, w, h, ratio, looksLikeBookCover: ratio >= 0.45 && ratio <= 1.15 });
         };
         img.onerror = () => finish(null);
         img.referrerPolicy = 'no-referrer';
@@ -2322,10 +2254,8 @@ function inspectCoverCandidate(url, timeoutMs = 7000) {
 
 async function findBetterCoverUrl(isbn) {
     if (!isbn) return null;
-    const candidates = coverCandidates(isbn);
-    const inspected = (await Promise.all(candidates.map(inspectCoverCandidate))).filter(Boolean);
+    const inspected = (await Promise.all(coverCandidates(isbn).map(inspectCoverCandidate))).filter(Boolean);
     if (inspected.length === 0) return null;
-
     const preferred = inspected.filter((item) => item.looksLikeBookCover);
     return preferred.length > 0 ? preferred[0].url : inspected[0].url;
 }
@@ -2366,6 +2296,7 @@ refetchCoverBtnEl?.addEventListener('click', async () => {
     }
 });
 
+// 本データ編集フォーム送信（URL検証・二重宣言バグ修正済み）
 editBookFormEl?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!currentEditingBook) return;
@@ -2395,9 +2326,15 @@ editBookFormEl?.addEventListener('submit', async (e) => {
         return;
     }
 
+    const rawCoverUrl = editBookCoverUrlEl?.value.trim() || '';
+    const cover_url = rawCoverUrl ? sanitizeExternalUrl(rawCoverUrl) : null;
+    if (rawCoverUrl && !cover_url) {
+        showError(editBookMessageEl, '表紙画像URLは http:// または https:// で始まるURLを入力してください');
+        return;
+    }
+
     const series_id = document.getElementById('edit-book-series').value || null;
     const category = editBookFormEl.querySelector('input[name="edit-book-category"]:checked')?.value || 'その他';
-    const cover_url = editBookCoverUrlEl?.value.trim() || null;
 
     const submitBtn = e.submitter;
     if (submitBtn) submitBtn.disabled = true;
@@ -2409,15 +2346,10 @@ editBookFormEl?.addEventListener('submit', async (e) => {
             .eq('id', currentEditingBook.id);
 
         if (error) {
-            console.error(error);
             showError(editBookMessageEl, '本データの更新に失敗しました', error);
             showToast('⚠️ エラー：本データの更新に失敗しました', 'warning');
             return;
         }
-
-        const rawCoverUrl = editBookCoverUrlEl?.value.trim() || '';
-        const cover_url = sanitizeExternalUrl(rawCoverUrl);
-        if (rawCoverUrl && !cover_url) { showError(editBookMessageEl, '表紙画像URLは http:// または https:// で始まるURLを入力してください'); return; }
 
         editBookModalEl?.close();
         await Promise.all([loadBooks(), loadEntries()]);
@@ -2427,9 +2359,6 @@ editBookFormEl?.addEventListener('submit', async (e) => {
     }
 });
 
-const toggleEntryExtraBtnEl = document.getElementById('toggle-entry-extra-btn');
-const editEntryExtraFieldsEl = document.getElementById('edit-entry-extra-fields');
-
 function setEntryExtraExpanded(expanded) {
     if (!toggleEntryExtraBtnEl || !editEntryExtraFieldsEl) return;
     editEntryExtraFieldsEl.hidden = !expanded;
@@ -2438,8 +2367,7 @@ function setEntryExtraExpanded(expanded) {
 }
 
 toggleEntryExtraBtnEl?.addEventListener('click', () => {
-    const nextExpanded = editEntryExtraFieldsEl?.hidden ?? true;
-    setEntryExtraExpanded(nextExpanded);
+    setEntryExtraExpanded(editEntryExtraFieldsEl?.hidden ?? true);
 });
 
 function openEditEntryModal(entry) {
@@ -2448,7 +2376,6 @@ function openEditEntryModal(entry) {
     currentEntryId = entry.id;
     const bookTitleEl = document.getElementById('edit-entry-book-title');
     if (bookTitleEl) bookTitleEl.textContent = entry.books?.title ?? '';
-
     document.getElementById('edit-entry-id').value = entry.id;
 
     const currentAcquisition = entry.acquisition || '未分類';
@@ -2462,28 +2389,20 @@ function openEditEntryModal(entry) {
         radio.checked = radio.value === currentProgress;
     });
 
-    const currentRating = entry.rating === null || entry.rating === undefined ? '' : String(entry.rating);
+    const currentRating = (entry.rating === null || entry.rating === undefined) ? '' : String(entry.rating);
     document.querySelectorAll('input[name="edit-entry-rating-choice"]').forEach((radio) => {
         radio.checked = radio.value === currentRating;
     });
 
     document.getElementById('edit-entry-location').value = entry.storage_location ?? '';
     document.getElementById('edit-entry-memo').value = entry.memo ?? '';
-
-    const purchaseDateEl = document.getElementById('edit-entry-purchase-date');
-    const purchasePriceEl = document.getElementById('edit-entry-purchase-price');
-    const purchaseStoreEl = document.getElementById('edit-entry-purchase-store');
-    const startedAtEl = document.getElementById('edit-entry-started-at');
-    const finishedAtEl = document.getElementById('edit-entry-finished-at');
-
-    if (purchaseDateEl) purchaseDateEl.value = entry.purchase_date ?? '';
-    if (purchasePriceEl) purchasePriceEl.value = entry.purchase_price ?? '';
-    if (purchaseStoreEl) purchaseStoreEl.value = entry.purchase_store ?? '';
-    if (startedAtEl) startedAtEl.value = entry.started_at ?? '';
-    if (finishedAtEl) finishedAtEl.value = entry.finished_at ?? '';
+    document.getElementById('edit-entry-purchase-date').value = entry.purchase_date ?? '';
+    document.getElementById('edit-entry-purchase-price').value = entry.purchase_price ?? '';
+    document.getElementById('edit-entry-purchase-store').value = entry.purchase_store ?? '';
+    document.getElementById('edit-entry-started-at').value = entry.started_at ?? '';
+    document.getElementById('edit-entry-finished-at').value = entry.finished_at ?? '';
 
     setEntryExtraExpanded(false);
-
     if (editEntryMessageEl) editEntryMessageEl.textContent = '';
     openModalSafely(editEntryModalEl);
 }
@@ -2507,21 +2426,17 @@ editEntryFormEl?.addEventListener('submit', async (e) => {
     if (editEntryMessageEl) editEntryMessageEl.textContent = '';
 
     const id = document.getElementById('edit-entry-id').value;
-    const acquisition =
-        document.querySelector('input[name="edit-entry-acquisition-choice"]:checked')?.value || '未分類';
+    const acquisition = document.querySelector('input[name="edit-entry-acquisition-choice"]:checked')?.value || '未分類';
     const signed = document.getElementById('edit-entry-signed').checked;
-    const progress =
-        document.querySelector('input[name="edit-entry-progress-choice"]:checked')?.value || '';
+    const progress = document.querySelector('input[name="edit-entry-progress-choice"]:checked')?.value || '';
 
     if (!progress) {
         showError(editEntryMessageEl, '読書状況を選択してください');
         return;
     }
 
-    const ratingRaw =
-        document.querySelector('input[name="edit-entry-rating-choice"]:checked')?.value ?? '';
+    const ratingRaw = document.querySelector('input[name="edit-entry-rating-choice"]:checked')?.value ?? '';
     const rating = ratingRaw === '' ? null : Number(ratingRaw);
-
     const storage_location = document.getElementById('edit-entry-location').value.trim() || null;
     const memo = document.getElementById('edit-entry-memo').value.trim() || null;
 
@@ -2536,28 +2451,14 @@ editEntryFormEl?.addEventListener('submit', async (e) => {
     const purchase_store = document.getElementById('edit-entry-purchase-store')?.value.trim() || null;
     const started_at = document.getElementById('edit-entry-started-at')?.value || null;
     let finished_at = document.getElementById('edit-entry-finished-at')?.value || null;
-    if (progress === '読了' && !finished_at) {
-        finished_at = todayInJapan();
-    }
+    if (progress === '読了' && !finished_at) finished_at = todayInJapan();
 
-    const updatePayload = {
-        acquisition,
-        signed,
-        progress,
-        rating,
-        storage_location,
-        memo,
-        purchase_date,
-        purchase_price,
-        purchase_store,
-        started_at,
-        finished_at,
-    };
-
-    const { error } = await sb.from('entries').update(updatePayload).eq('id', id);
+    const { error } = await sb.from('entries').update({
+        acquisition, signed, progress, rating, storage_location, memo,
+        purchase_date, purchase_price, purchase_store, started_at, finished_at,
+    }).eq('id', id);
 
     if (error) {
-        console.error(error);
         showError(editEntryMessageEl, '本棚情報の更新に失敗しました', error);
         showToast('⚠️ エラー：本棚情報の更新に失敗しました', 'warning');
     } else {
@@ -2674,8 +2575,9 @@ async function confirmAndCreateTag(rawName) {
     const existing = tagsList.find((t) => t.name.toLowerCase() === name.toLowerCase());
     if (existing) return existing;
 
-    const ok = window.confirm(`「${name}」は未登録のタグです。\nタグとして保存してこのシリーズに付与しますか？`);
-    if (!ok) return null;
+    if (!window.confirm(`「${name}」は未登録のタグです。\nタグとして保存してこのシリーズに付与しますか？`)) {
+        return null;
+    }
 
     const { data, error } = await sb.from('tags').insert({ name }).select('id, name').single();
     if (error) {
@@ -2699,18 +2601,12 @@ async function syncSeriesTags(seriesId, selectedTagIds) {
     const toRemove = currentIds.filter((id) => !targetSet.has(id));
 
     if (toRemove.length > 0) {
-        const { error: delErr } = await sb
-            .from('series_tags')
-            .delete()
-            .eq('series_id', seriesId)
-            .in('tag_id', toRemove);
-        if (delErr) throw delErr;
+        const { error } = await sb.from('series_tags').delete().eq('series_id', seriesId).in('tag_id', toRemove);
+        if (error) throw error;
     }
-
     if (toAdd.length > 0) {
-        const rows = toAdd.map((tag_id) => ({ series_id: seriesId, tag_id }));
-        const { error: insErr } = await sb.from('series_tags').insert(rows);
-        if (insErr) throw insErr;
+        const { error } = await sb.from('series_tags').insert(toAdd.map((tag_id) => ({ series_id: seriesId, tag_id })));
+        if (error) throw error;
     }
 }
 
@@ -2741,8 +2637,7 @@ function populateEditTagSelect(preferredTagId = null) {
         editTagsSelectEl.appendChild(opt);
     });
 
-    const targetId = preferredTagId ?? tagsList[0].id;
-    editTagsSelectEl.value = String(targetId);
+    editTagsSelectEl.value = String(preferredTagId ?? tagsList[0].id);
     const selectedTag = tagsList.find((t) => String(t.id) === String(editTagsSelectEl.value)) || tagsList[0];
     editTagsNameEl.value = selectedTag?.name ?? '';
     if (editTagsMessageEl) editTagsMessageEl.textContent = '';
@@ -2773,7 +2668,6 @@ addTagsFormEl?.addEventListener('submit', async (e) => {
     const { error } = await sb.from('tags').insert({ name });
 
     if (error) {
-        console.error(error);
         const msg = error.code === '23505' ? 'このタグはすでに登録されています' : 'タグの登録に失敗しました';
         showError(addTagsMessageEl, msg, error);
         showToast(`⚠️ エラー：${msg}`, 'warning');
@@ -2797,15 +2691,8 @@ editTagsFormEl?.addEventListener('submit', async (e) => {
 
     const tagId = editTagsSelectEl.value;
     const name = editTagsNameEl.value.trim();
-
-    if (!tagId) {
-        showError(editTagsMessageEl, '編集するタグを選択してください');
-        return;
-    }
-    if (!name) {
-        showError(editTagsMessageEl, '新しいタグ名を入力してください');
-        return;
-    }
+    if (!tagId) return showError(editTagsMessageEl, '編集するタグを選択してください');
+    if (!name) return showError(editTagsMessageEl, '新しいタグ名を入力してください');
 
     const submitBtn = e.submitter;
     if (submitBtn) submitBtn.disabled = true;
@@ -2814,7 +2701,6 @@ editTagsFormEl?.addEventListener('submit', async (e) => {
     try {
         const { error } = await sb.from('tags').update({ name }).eq('id', tagId);
         if (error) {
-            console.error(error);
             const msg = error.code === '23505' ? 'このタグ名はすでに登録されています' : 'タグの更新に失敗しました';
             showError(editTagsMessageEl, msg, error);
             showToast(`⚠️ エラー：${msg}`, 'warning');
@@ -2838,8 +2724,7 @@ deleteTagBtnEl?.addEventListener('click', async () => {
     const selectedTag = tagsList.find((t) => String(t.id) === String(tagId));
     if (!selectedTag) return;
 
-    const ok = window.confirm(`タグ「${selectedTag.name}」を削除しますか？\n（シリーズとの紐づけも外れます）`);
-    if (!ok) return;
+    if (!window.confirm(`タグ「${selectedTag.name}」を削除しますか？\n（シリーズとの紐づけも外れます）`)) return;
 
     if (editTagsMessageEl) editTagsMessageEl.textContent = '';
     deleteTagBtnEl.disabled = true;
@@ -2847,7 +2732,6 @@ deleteTagBtnEl?.addEventListener('click', async () => {
     try {
         const { error: linkError } = await sb.from('series_tags').delete().eq('tag_id', tagId);
         if (linkError) {
-            console.error(linkError);
             showError(editTagsMessageEl, 'タグの紐づけ解除に失敗しました', linkError);
             showToast('⚠️ エラー：タグの削除に失敗しました', 'warning');
             return;
@@ -2855,7 +2739,6 @@ deleteTagBtnEl?.addEventListener('click', async () => {
 
         const { error: deleteError } = await sb.from('tags').delete().eq('id', tagId);
         if (deleteError) {
-            console.error(deleteError);
             showError(editTagsMessageEl, 'タグの削除に失敗しました', deleteError);
             showToast('⚠️ エラー：タグの削除に失敗しました', 'warning');
             return;
@@ -2875,22 +2758,17 @@ deleteTagBtnEl?.addEventListener('click', async () => {
     }
 });
 
-const THEME_STORAGE_KEY = 'bookshelf_theme_mode_v1';
+// テーマ切り替え（ライト / ダーク）
 const themeToggleBtnEl = document.getElementById('theme-toggle-btn');
 
 function getPreferredTheme() {
     try {
-        const saved = localStorage.getItem(THEME_STORAGE_KEY);
-        if (saved === 'dark' || saved === 'light') {
-            return saved;
-        }
+        const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        if (saved === 'dark' || saved === 'light') return saved;
     } catch {
         // 保存制限時は無視
     }
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-    }
-    return 'light';
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function updateThemeButtonLabel(theme) {
@@ -2904,13 +2782,13 @@ function applyTheme(theme, { notify = false } = {}) {
     const normalized = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', normalized);
     try {
-        localStorage.setItem(THEME_STORAGE_KEY, normalized);
+        localStorage.setItem(STORAGE_KEYS.THEME, normalized);
     } catch {
         // 保存制限時は無視
     }
     updateThemeButtonLabel(normalized);
 
-    if (notify && typeof showToast === 'function') {
+    if (notify) {
         showToast(normalized === 'dark' ? '🌙 ダークモードに切り替えました' : '☀️ ライトモードに切り替えました');
     }
 }
@@ -2919,7 +2797,5 @@ applyTheme(getPreferredTheme());
 
 themeToggleBtnEl?.addEventListener('click', () => {
     const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    const next = current === 'dark' ? 'light' : 'dark';
-    applyTheme(next, { notify: true });
+    applyTheme(current === 'dark' ? 'light' : 'dark', { notify: true });
 });
-
