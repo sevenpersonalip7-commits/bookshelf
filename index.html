@@ -41,10 +41,12 @@
                 <button type="button" class="open-modal-btn" data-modal-target="add-series-modal">シリーズ登録</button>
                 <button type="button" class="open-modal-btn" data-modal-target="add-tags-modal">タグ登録</button>
                 <button type="button" class="open-modal-btn" data-modal-target="edit-tags-modal">タグ編集</button>
-                <button type="button" id="theme-toggle-btn" class="secondary-btn">🌙 ダークモード：OFF</button>
+                <button type="button" class="open-modal-btn" data-modal-target="add-games-modal">ゲーム登録</button>
             </div>
             <div class="menu-bottom-area">
                 <footer class="app-footer">
+                    <button type="button" id="mode-toggle-btn" class="secondary-btn">ゲームモードに切替</button>
+                    <button type="button" id="theme-toggle-btn" class="secondary-btn">🌙 ダークモード：OFF</button>
                     <button type="button" id="refresh-btn">最新に更新</button>
                     <small id="app-version"></small>
                     <div id="update-changelog" class="update-changelog" hidden>
@@ -113,6 +115,7 @@
                 </div>
             </section>
         </div>
+
 
         <!-- 本（スキャン・ISBN検索・登録）画面 -->
         <div id="books-view" hidden>
@@ -185,8 +188,7 @@
                 <button type="button" data-shelf-tab="entries" class="active">本棚</button>
                 <button type="button" data-shelf-tab="books">本</button>
             </div>
-
-<!-- サブ画面①：本棚 -->
+            <!-- サブ画面①：本棚 -->
             <div id="shelf-entries-panel" class="shelf-subpanel">
                 <div id="entry-acquisition-filter" class="filter-bar" role="group" aria-label="所持状態で絞り込み">
                     <button type="button" data-acquisition="all" class="active">
@@ -327,6 +329,8 @@
         </nav>
     </main>
 
+
+
 <!-- 本データ編集モーダル -->
     <dialog id="edit-book-modal">
         <h2 tabindex="-1" autofocus>本データの編集</h2>
@@ -345,22 +349,16 @@
 
             <label for="edit-book-title">タイトル</label>
             <input type="text" id="edit-book-title" required>
-
             <label for="edit-book-author">著者</label>
             <input type="text" id="edit-book-author" placeholder="任意">
-
             <label for="edit-book-publisher">出版社</label>
             <input type="text" id="edit-book-publisher" placeholder="任意">
-
             <label for="edit-book-release-date">発売日</label>
             <input type="date" id="edit-book-release-date">
-
             <label for="edit-book-volume">巻数（小数可：例 1, 2, 0.5）</label>
             <input type="number" id="edit-book-volume" step="any" min="0" placeholder="任意">
-
             <label for="edit-book-pages">ページ数</label>
             <input type="number" id="edit-book-pages" step="1" min="1" placeholder="任意">
-
             <label for="edit-book-series">シリーズ</label>
             <select id="edit-book-series">
                 <option value="">未設定</option>
@@ -393,7 +391,7 @@
             </div>
         </form>
     </dialog>
-
+        
     <!-- シリーズ登録モーダル -->
     <dialog id="add-series-modal">
         <h2 tabindex="-1" autofocus>シリーズ登録</h2>
@@ -518,20 +516,15 @@
             <button type="button" id="toggle-entry-extra-btn" class="secondary-btn" aria-expanded="false" aria-controls="edit-entry-extra-fields">
                 追加編集項目を表示
             </button>
-
             <div id="edit-entry-extra-fields" class="entry-extra-fields" hidden>
                 <label for="edit-entry-purchase-date">購入日</label>
                 <input type="date" id="edit-entry-purchase-date">
-
                 <label for="edit-entry-purchase-price">購入価格（円）</label>
                 <input type="number" id="edit-entry-purchase-price" step="1" min="0" inputmode="numeric" placeholder="任意">
-
                 <label for="edit-entry-purchase-store">購入店舗</label>
                 <input type="text" id="edit-entry-purchase-store" placeholder="任意">
-
                 <label for="edit-entry-started-at">読み始め日</label>
                 <input type="date" id="edit-entry-started-at">
-
                 <label for="edit-entry-finished-at">読み終え日</label>
                 <input type="date" id="edit-entry-finished-at">
             </div>
@@ -579,6 +572,95 @@
             </div>
         </form>
     </dialog>
+
+
+<!-- ゲーム登録/編集モーダル -->
+    <dialog id="add-games-modal">
+        <h2 tabindex="-1" autofocus>ゲームデータの登録</h2>
+        <form id="add-game-form">
+            <input type="hidden" id="add-game-id">
+
+            <div class="game-readonly-meta">
+                <span>ISBN：</span>
+                <strong id="add-game-isbn-display">-</strong>
+            </div>
+
+            <div class="game-entry-quick-add">
+                <button type="button" id="add-owned-entry-btn" class="secondary-btn">所持として本棚に追加</button>
+                <p id="add-owned-entry-status" class="help-text"></p>
+            </div>
+
+            <label for="add-game-title">タイトル</label>
+            <input type="text" id="add-game-title" required>
+            <label for="add-game-machine">対応機種</label>
+            <input type="text" id="add-game-machine" placeholder="任意">
+            <label for="add-game-genre">ジャンル</label>
+            <input type="text" id="add-game-genre" placeholder="任意">
+            <label for="add-game-release-date">発売日/配信日</label>
+            <input type="date" id="add-game-release-date">
+            <label for="add-game-maker">メーカー</label>
+            <input type="text" id="add-game-maker" placeholder="任意">
+            <label for="add-game-brand">ブランド</label>
+            <input type="text" id="add-game-brand" placeholder="任意">
+            <label for="add-game-story">ストーリー</label>
+            <textarea type="text" id="add-game-story" placeholder="任意">
+
+            <span class="field-label">CERO</span>
+            <div class="category-picker" role="radiogroup" aria-label="CERO">
+                <label><input type="radio" name="add-game-cero" value="未設定"><span>未設定</span></label>
+                <label><input type="radio" name="add-game-cero" value="A"><span>A</span></label>
+                <label><input type="radio" name="add-game-cero" value="B"><span>B</span></label>
+                <label><input type="radio" name="add-game-cero" value="C"><span>C</span></label>
+                <label><input type="radio" name="add-game-cero" value="D"><span>D</span></label>
+                <label><input type="radio" name="add-game-cero" value="Z"><span>Z</span></label>
+            </div>
+
+            <span class="field-label">コンテンツ</span>
+            <div class="category-picker" role="radiogroup" aria-label="コンテンツ">
+                <label><input type="radio" name="add-game-contents" value="未設定"><span>未設定</span></label>
+                <label><input type="radio" name="add-game-contents" value="恋愛"><span>恋愛</span></label>
+                <label><input type="radio" name="add-game-contents" value="セクシャル"><span>セクシャル</span></label>
+                <label><input type="radio" name="add-game-contents" value="暴力"><span>暴力</span></label>
+                <label><input type="radio" name="add-game-contents" value="恐怖"><span>恐怖</span></label>
+                <label><input type="radio" name="add-game-contents" value="飲酒・喫煙"><span>飲酒・喫煙</span></label>
+                <label><input type="radio" name="add-game-contents" value="ギャンブル"><span>ギャンブル</span></label>
+                <label><input type="radio" name="add-game-contents" value="犯罪"><span>犯罪</span></label>
+                <label><input type="radio" name="add-game-contents" value="麻薬等薬物"><span>薬物</span></label>
+                <label><input type="radio" name="add-game-contents" value="言葉・その他"><span>言葉</span></label>
+            </div>
+
+            <fieldset class="cover-add-fieldset">
+                <legend>パッケージ画像</legend>
+                <div class="game-preview" id="add-game-cover-preview-wrap">
+                    <div class="game-cover" id="add-game-cover-preview"></div>
+                    <div class="game-info">
+                        <label for="add-game-cover-url">画像URL</label>
+                        <input type="url" id="add-game-cover-url" placeholder="https://...">
+                        <p id="refetch-cover-status" class="help-text"></p>
+                    </div>
+                </div>
+            </fieldset>
+            <fieldset class="cover-add-fieldset">
+                <legend>アイコン画像</legend>
+                <div class="game-preview" id="add-game-icon-preview-wrap">
+                    <div class="game-cover" id="add-game-icon-preview"></div>
+                    <div class="game-info">
+                        <label for="add-game-icon-url">画像URL</label>
+                        <input type="url" id="add-game-icon-url" placeholder="https://...">
+                        <p id="refetch-icon-status" class="help-text"></p>
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="error-message" id="add-game-message"></div>
+            <div class="modal-actions">
+                <button type="button" class="close-btn" aria-label="閉じる">×</button>
+                <button type="submit" class="submit-btn">更新</button>
+            </div>
+        </form>
+    </dialog>
+
+
 
     <!-- 外部SDK・アプリスクリプト -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
